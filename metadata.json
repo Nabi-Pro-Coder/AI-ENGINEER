@@ -1,0 +1,6 @@
+{
+  "name": "AI Engineer Academy",
+  "description": "Personal AI Learning OS guiding you from zero programming knowledge to production AI engineering with an adaptive Gemini tutor, preloaded 8-phase curriculum, training center, coding lab, projects, and persistent learner memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

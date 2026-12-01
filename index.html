@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Engineer Academy — Personal AI Learning OS</title>
+    <meta name="description" content="Personal AI Learning OS guiding you from zero programming knowledge to production AI engineering with an adaptive Gemini tutor, preloaded 8-phase curriculum, training center, coding lab, projects, and persistent learner memory." />
+    <meta property="og:title" content="AI Engineer Academy — Personal AI Learning OS" />
+    <meta property="og:description" content="Personal AI Learning OS guiding you from zero programming knowledge to production AI engineering with an adaptive Gemini tutor, preloaded 8-phase curriculum, training center, coding lab, projects, and persistent learner memory." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('ai_academy_theme_id') || 'obsidian-gold';
+          var mode = localStorage.getItem('ai_academy_appearance_mode') || 'dark';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+          if (resolved !== 'light' && resolved !== 'dark') resolved = 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.setAttribute('data-appearance', resolved);
+          document.documentElement.classList.toggle('dark', resolved === 'dark');
+          document.documentElement.style.colorScheme = resolved;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
