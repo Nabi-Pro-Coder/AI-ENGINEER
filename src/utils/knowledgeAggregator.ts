@@ -6,6 +6,9 @@ import {
   RESOURCE_LIBRARY,
 } from '../data/curriculum';
 import { ACADEMY_PROJECTS } from '../data/projects';
+import { FUTURE_TECH_CATEGORY_MAP, FUTURE_TECH_MAP, FUTURE_TECHNOLOGIES } from '../data/futureTechnologies';
+import { resolveUniverseTechnology } from '../data/universe/catalogIndex';
+import { MATURITY_META_MAP, UNIVERSE_DOMAINS, UNIVERSE_DOMAIN_MAP } from '../data/universe/domains';
 import { MaterialScope, UserNoteRecord } from '../types/academy';
 
 export interface GroundedKnowledgeBundle {
@@ -139,14 +142,67 @@ export function buildGroundedKnowledgeBundle(
       mdParts.push(`**Goal:** ${proj.goal}`);
       mdParts.push(`**Requirements:**\n${proj.requirements.map((r) => `- ${r}`).join('\n')}`);
     }
+  } else if (scope === 'topics' && targetId && FUTURE_TECH_MAP[targetId]) {
+    const ft = FUTURE_TECH_MAP[targetId];
+    const cat = FUTURE_TECH_CATEGORY_MAP[ft.categoryId];
+    title = `Technology Guide: ${ft.title}`;
+    subtitle = `${cat?.title || 'Future Tech'} · ${ft.learningPriority} Priority`;
+    sourcesUsed.push(`Future Tech: ${ft.id} (${ft.title})`);
+
+    mdParts.push(`# ${ft.title}`);
+    mdParts.push(`**Category:** ${cat?.title} | **Radar Status:** ${ft.radarClassification} | **Reviewed:** ${ft.lastReviewed}\n`);
+    mdParts.push(`## What It Is\n${ft.whatItIs}\n`);
+    mdParts.push(`## Why It Matters\n${ft.whyItMatters}\n`);
+    mdParts.push(`## How It Works\n${ft.howItWorks}\n`);
+    mdParts.push(`## Architecture Flow\n${ft.architectureDiagram.flowSteps.join('\n')}\n`);
+    mdParts.push(`## Terminology\n${ft.terminology.map((v) => `- **${v.term}**: ${v.definition}`).join('\n')}\n`);
+    ft.lessons.forEach((fl) => {
+      mdParts.push(`## ${fl.level} Lesson: ${fl.title}\n${fl.explanationMarkdown}\n`);
+    });
+    ft.codeExamples.forEach((ce) => {
+      mdParts.push(`## Code Example: ${ce.title}\n\`\`\`${ce.language}\n${ce.code}\n\`\`\`\n${ce.explanation}\n`);
+    });
+    if (ft.assessment.length > 0) {
+      mdParts.push(`## Self-Assessment Quiz\n${ft.assessment.map((q, idx) => `### Q${idx + 1}: ${q.question}\n${q.options.map((o, i) => `  ${i === q.correctIndex ? '✅' : '•'} ${o}`).join('\n')}\n- **Explanation:** ${q.explanation}`).join('\n\n')}\n`);
+    }
+  } else if (scope === 'topics' && targetId && resolveUniverseTechnology(targetId)) {
+    const ut = resolveUniverseTechnology(targetId)!;
+    const dom = UNIVERSE_DOMAIN_MAP[ut.domainId];
+    const mat = MATURITY_META_MAP[ut.maturityLevel];
+    title = `Technology Universe Guide: ${ut.title}`;
+    subtitle = `${dom?.title || 'Technology Universe'} · ${mat?.label || ut.maturityLevel}`;
+    sourcesUsed.push(`Technology Universe: ${ut.id} (${ut.title})`);
+
+    mdParts.push(`# ${ut.title}`);
+    mdParts.push(`**Domain:** ${dom?.title} | **Maturity:** ${mat?.label} | **Verified:** ${ut.lastVerified}\n`);
+    mdParts.push(`## Simple Explanation\n${ut.simpleExplanation}\n`);
+    mdParts.push(`## Technical Definition\n${ut.technicalDefinition}\n`);
+    mdParts.push(`## Historical Evolution\n${ut.historyAndEvolution}\n`);
+    mdParts.push(`## Why It Matters\n${ut.whyItMatters}\n`);
+    mdParts.push(`## How It Works\n${ut.howItWorks}\n`);
+    if (ut.architectureDiagram.flowSteps.length > 0) {
+      mdParts.push(`## Architecture Flow\n${ut.architectureDiagram.flowSteps.join('\n')}\n`);
+    }
+    if (ut.importantComponents.length > 0) {
+      mdParts.push(`## Core Components\n${ut.importantComponents.map((c) => `- **${c.name}** (${c.role}): ${c.detail}`).join('\n')}\n`);
+    }
+    ut.learningStages.forEach((stage, idx) => {
+      mdParts.push(`## Stage ${idx + 1}: ${stage.stage} — ${stage.title}\n${stage.explanationMarkdown}\n`);
+      if (stage.codeExample) {
+        mdParts.push(`### Code Example (${stage.codeExample.language})\n\`\`\`${stage.codeExample.language}\n${stage.codeExample.code}\n\`\`\`\n${stage.codeExample.explanation}\n`);
+      }
+    });
+    if (ut.assessment.length > 0) {
+      mdParts.push(`## Self-Assessment Quiz\n${ut.assessment.map((q, idx) => `### Q${idx + 1}: ${q.question}\n${q.options.map((o, i) => `  ${i === q.correctIndex ? '✅' : '•'} ${o}`).join('\n')}\n- **Explanation:** ${q.explanation}`).join('\n\n')}\n`);
+    }
   } else {
     // roadmap or all_content
-    title = 'Complete AI Engineer Academy Study Masterplan';
-    subtitle = 'Comprehensive Synthesis of All 8 Phases & 45+ Lessons';
-    sourcesUsed.push('Entire AI Engineer Academy Curriculum Roadmap');
+    title = 'Complete AI Engineer & Technology Universe Masterplan';
+    subtitle = 'Comprehensive Synthesis of All 8 AI Phases & 24 Technology Universe Domains';
+    sourcesUsed.push('Entire AI Engineer Academy Curriculum Roadmap', '24-Domain Technology Universe');
 
     mdParts.push(`# AI Engineer Academy Master Study Material`);
-    mdParts.push(`Comprehensive synthesis covering Python foundations, Machine Learning, Deep Learning, Transformers, RAG, Fine-Tuning, Agents, and Production MLOps.\n`);
+    mdParts.push(`Comprehensive synthesis covering Python foundations, Machine Learning, Deep Learning, Transformers, RAG, Fine-Tuning, Agents, Production MLOps, and the 24-Domain Technology Universe.\n`);
 
     CURRICULUM_PHASES.forEach((p) => {
       mdParts.push(`# Phase ${p.number}: ${p.title}`);
@@ -162,6 +218,17 @@ export function buildGroundedKnowledgeBundle(
         });
       });
     });
+
+    if (scope === 'all_content') {
+      mdParts.push(`# Technology Universe — 24 Domains Overview`);
+      UNIVERSE_DOMAINS.forEach((dom) => {
+        mdParts.push(`## ${dom.number}. ${dom.title}\n${dom.description}`);
+      });
+      mdParts.push(`# Future AI Technologies Deep Modules`);
+      FUTURE_TECHNOLOGIES.forEach((ft) => {
+        mdParts.push(`## ${ft.title} (${ft.radarClassification})\n${ft.whatItIs}`);
+      });
+    }
   }
 
   // Include relevant user notes if any match

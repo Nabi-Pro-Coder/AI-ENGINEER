@@ -164,7 +164,7 @@ service cloud.firestore {
       return data.keys().hasAll(['userId', 'targetType', 'targetId', 'title', 'createdAt'])
         && data.keys().hasOnly(['userId', 'targetType', 'targetId', 'title', 'phaseId', 'createdAt'])
         && data.userId is string && data.userId == userId && data.userId.size() <= 128
-        && data.targetType in ['lesson', 'resource', 'project', 'note']
+        && data.targetType in ['lesson', 'resource', 'project', 'note', 'technology', 'discovery', 'paper']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
         && (!('phaseId' in data) || (data.phaseId is string && data.phaseId.size() <= 64))
@@ -346,6 +346,49 @@ service cloud.firestore {
         && (!('missingKnowledge' in data) || isStringList(data.missingKnowledge, 25))
         && (!('summaryFeedback' in data) || (data.summaryFeedback is string && data.summaryFeedback.size() <= 6000))
         && data.createdAt is timestamp;
+    }
+
+    function isValidFutureTechProgress(data, userId, techId) {
+      return data.keys().hasAll([
+          'userId', 'techId', 'explored', 'completedLessonIds',
+          'completedProjectIds', 'completedProjectSteps',
+          'bestAssessmentScore', 'assessmentAttempts', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'techId', 'explored', 'completedLessonIds',
+          'completedProjectIds', 'completedProjectSteps',
+          'bestAssessmentScore', 'assessmentAttempts', 'notes', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && isValidId(data.techId) && data.techId == techId
+        && data.explored is bool
+        && isStringList(data.completedLessonIds, 20)
+        && isStringList(data.completedProjectIds, 15)
+        && isStringList(data.completedProjectSteps, 60)
+        && data.bestAssessmentScore is number && data.bestAssessmentScore >= 0 && data.bestAssessmentScore <= 100
+        && data.assessmentAttempts is number && data.assessmentAttempts >= 0 && data.assessmentAttempts <= 500
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomLearningPath(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'goal', 'targetLevel',
+          'techIds', 'completedTechIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'goal', 'targetLevel',
+          'techIds', 'completedTechIds', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.goal is string && data.goal.size() <= 500
+        && data.targetLevel in ['Beginner', 'Intermediate', 'Advanced', 'Expert', 'Research']
+        && isStringList(data.techIds, 40)
+        && isStringList(data.completedTechIds, 40)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // User root profile (strictly isolated to owner)
@@ -658,6 +701,52 @@ service cloud.firestore {
           && incoming().createdAt == request.time
           && userDocExists(userId);
         allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      // Future Technologies & Technology Universe Progress
+      match /futureTechProgress/{techId} {
+        allow get: if isValidId(userId) && isValidId(techId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(techId)
+          && isOwner(userId)
+          && isValidFutureTechProgress(incoming(), userId, techId)
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+        allow update: if isValidId(userId) && isValidId(techId)
+          && isOwner(userId)
+          && isValidFutureTechProgress(incoming(), userId, techId)
+          && incoming().userId == existing().userId
+          && incoming().techId == existing().techId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'explored', 'completedLessonIds', 'completedProjectIds',
+            'completedProjectSteps', 'bestAssessmentScore',
+            'assessmentAttempts', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(techId) && isOwner(userId);
+      }
+
+      // Cross-Domain Custom Learning Paths
+      match /customLearningPaths/{pathId} {
+        allow get: if isValidId(userId) && isValidId(pathId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(pathId)
+          && isOwner(userId)
+          && isValidCustomLearningPath(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+        allow update: if isValidId(userId) && isValidId(pathId)
+          && isOwner(userId)
+          && isValidCustomLearningPath(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'goal', 'targetLevel', 'techIds',
+            'completedTechIds', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(pathId) && isOwner(userId);
       }
     }
   }

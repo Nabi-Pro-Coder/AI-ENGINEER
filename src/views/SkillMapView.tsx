@@ -11,6 +11,7 @@ import {
   Target,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { LESSON_MAP } from '../data/curriculum';
 import { ACADEMY_PROJECTS } from '../data/projects';
 import { SkillId, SkillLevel } from '../types/academy';
@@ -86,6 +87,7 @@ export const SkillMapView: React.FC = () => {
     openTutorWithPrompt,
     setActiveNav,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [filterMode, setFilterMode] = useState<'all' | 'weak' | 'unlocked' | 'mastered'>('all');
   const [selectedSkillId, setSelectedSkillId] = useState<SkillId>(

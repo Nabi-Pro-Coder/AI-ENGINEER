@@ -379,7 +379,7 @@ export const ThemeSettingsPanel: React.FC = () => {
       </div>
 
       {/* Liquid Glass Visual Fidelity Controls */}
-      <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-3">
+      <div className="rounded-2xl glass-subpanel p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-sky-400" />
@@ -400,11 +400,20 @@ export const ThemeSettingsPanel: React.FC = () => {
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectVisualEffects(opt.id)}
-                className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl border text-left transition-all duration-150 cursor-pointer ${
+                className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl text-left transition-all duration-150 cursor-pointer ${
                   active
-                    ? 'bg-sky-500/15 border-sky-500/45 text-white'
-                    : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                    ? 'glass-card-interactive text-white'
+                    : 'glass-subpanel text-slate-400 hover:text-white'
                 }`}
+                style={
+                  active
+                    ? {
+                        borderColor: 'color-mix(in srgb, var(--theme-accent) 48%, transparent)',
+                        background:
+                          'linear-gradient(145deg, color-mix(in srgb, var(--theme-accent) 16%, transparent), transparent)',
+                      }
+                    : undefined
+                }
               >
                 <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-sky-400' : ''}`} />
                 <div className="min-w-0">

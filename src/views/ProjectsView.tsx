@@ -16,6 +16,8 @@ import {
 import { ACADEMY_PROJECTS } from '../data/projects';
 import { PHASE_MAP, SKILL_DEFINITIONS } from '../data/curriculum';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
+import { BilingualLearningBar } from '../components/BilingualLearningBar';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import {
   askProjectMentor,
@@ -60,6 +62,7 @@ export const ProjectsView: React.FC = () => {
     saveNoteRecord,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [statusFilter, setStatusFilter] = useState<
     'all' | 'not_started' | 'in_progress' | 'completed'
@@ -85,6 +88,28 @@ export const ProjectsView: React.FC = () => {
     [selectedProjectId, filteredProjects]
   );
 
+  const [translatedProject, setTranslatedProject] = useState<{
+    data: { goal: string; architecture: string };
+    mode: 'translate' | 'bilingual';
+    fromCache: boolean;
+  } | null>(null);
+
+  const sourceProjectPayload = useMemo(
+    () => ({
+      goal: activeProject.goal,
+      architecture: activeProject.architecture,
+    }),
+    [activeProject.goal, activeProject.architecture]
+  );
+
+  const displayedGoal = translatedProject
+    ? translatedProject.data.goal
+    : activeProject.goal;
+
+  const displayedArchitecture = translatedProject
+    ? translatedProject.data.architecture
+    : activeProject.architecture;
+
   const projRecord = userProjects[activeProject.id];
   const currentStatus = projRecord?.status || 'not_started';
   const completedSteps = projRecord?.completedSteps || [];
@@ -105,6 +130,7 @@ export const ProjectsView: React.FC = () => {
     setMentorReply(null);
     setMentorQuestion('');
     setMentorCodeSnippet('');
+    setTranslatedProject(null);
     try {
       const saved = localStorage.getItem(`academy_proj_readiness_${activeProject.id}`);
       if (saved) {
@@ -224,10 +250,10 @@ export const ProjectsView: React.FC = () => {
         <div>
           <h1 className="text-base font-display font-bold text-white flex items-center gap-2">
             <FolderKanban className="w-4 h-4 text-violet-400" />
-            Portfolio Projects ({ACADEMY_PROJECTS.length})
+            {t('projects.catalogTitle')} ({ACADEMY_PROJECTS.length})
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Real engineering builds spanning Phase 1 Python to Phase 8 Dockerized Multi-Agent Apps.
+            {t('projects.catalogSubtitle')}
           </p>
         </div>
 
@@ -241,10 +267,10 @@ export const ProjectsView: React.FC = () => {
             }
             className="rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-2 text-xs text-white"
           >
-            <option value="all">All Statuses</option>
-            <option value="not_started">Not Started</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
+            <option value="all">{t('projects.allStatuses')}</option>
+            <option value="not_started">{t('projects.notStarted')}</option>
+            <option value="in_progress">{t('projects.inProgress')}</option>
+            <option value="completed">{t('projects.completed')}</option>
           </select>
 
           <select
@@ -298,6 +324,20 @@ export const ProjectsView: React.FC = () => {
       {/* Right Project Detail Workspace */}
       <section className="lg:col-span-8 space-y-5">
         <div className="glass-panel-elevated rounded-2xl p-6 space-y-4">
+          <BilingualLearningBar
+            compact
+            cacheId={`project-${activeProject.id}`}
+            domainHint={`AI Engineering Portfolio Project: ${activeProject.title}`}
+            sourcePayload={sourceProjectPayload}
+            isTranslated={Boolean(translatedProject)}
+            translatedMode={translatedProject?.mode || null}
+            fromCache={Boolean(translatedProject?.fromCache)}
+            onTranslated={(result, mode, fromCache) =>
+              setTranslatedProject({ data: result, mode, fromCache })
+            }
+            onShowOriginal={() => setTranslatedProject(null)}
+          />
+
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-mono uppercase tracking-wider text-violet-300">
@@ -305,7 +345,7 @@ export const ProjectsView: React.FC = () => {
                 {activeProject.difficulty}
               </div>
               <h2 className="text-2xl font-display font-bold text-white">{activeProject.title}</h2>
-              <p className="text-sm text-slate-300 leading-relaxed pt-1">{activeProject.goal}</p>
+              <p className="text-sm text-slate-300 leading-relaxed pt-1">{displayedGoal}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -530,7 +570,7 @@ export const ProjectsView: React.FC = () => {
               <Layers className="w-4 h-4 text-cyan-400" />
               Architecture & Stack
             </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">{activeProject.architecture}</p>
+            <p className="text-xs text-slate-300 leading-relaxed">{displayedArchitecture}</p>
             <div className="text-xs text-slate-400 pt-1">
               <strong className="text-slate-200">Tools:</strong> {activeProject.tools.join(' · ')}
             </div>

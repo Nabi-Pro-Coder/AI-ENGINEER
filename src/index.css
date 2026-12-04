@@ -4,7 +4,7 @@
 @layer base {
   :root {
     --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
     /* Default fallback tokens (Obsidian Gold - Dark) before hydration */
@@ -71,20 +71,27 @@
     font-family: var(--font-sans);
     background-color: var(--theme-bg);
     color: var(--theme-text);
-    transition: background-color 250s ease, color 250ms ease;
+    transition: background-color 250ms ease, color 250ms ease;
   }
 
   body {
     background-color: var(--theme-bg);
     background-image:
-      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(198, 165, 107, 0.08), transparent 65%),
-      radial-gradient(ellipse 50% 50% at 85% 25%, rgba(139, 92, 246, 0.07), transparent 60%),
-      radial-gradient(ellipse 55% 45% at 50% 90%, rgba(113, 13, 32, 0.07), transparent 65%),
-      radial-gradient(circle at 80% 85%, rgba(14, 165, 233, 0.05), transparent 50%);
+      radial-gradient(ellipse 65% 45% at 18% 8%, color-mix(in srgb, var(--theme-accent) 13%, transparent), transparent 65%),
+      radial-gradient(ellipse 55% 50% at 85% 22%, color-mix(in srgb, var(--theme-secondary) 11%, transparent), transparent 60%),
+      radial-gradient(ellipse 60% 45% at 50% 94%, color-mix(in srgb, var(--theme-accent) 9%, transparent), transparent 65%),
+      radial-gradient(circle at 82% 85%, color-mix(in srgb, var(--theme-secondary) 8%, transparent), transparent 50%);
     background-attachment: fixed;
     color: var(--theme-text);
     transition: background-color 250ms ease, color 250ms ease;
     min-height: 100vh;
+  }
+
+  :root[data-appearance="light"] body {
+    background-image:
+      radial-gradient(ellipse 65% 45% at 18% 8%, color-mix(in srgb, var(--theme-accent) 9%, transparent), transparent 65%),
+      radial-gradient(ellipse 55% 50% at 85% 22%, color-mix(in srgb, var(--theme-secondary) 8%, transparent), transparent 60%),
+      radial-gradient(ellipse 60% 45% at 50% 94%, color-mix(in srgb, var(--theme-accent) 6%, transparent), transparent 65%);
   }
 
   body ::selection {
@@ -107,10 +114,9 @@
 }
 
 /* ==========================================================================
-   Liquid Glass Design System (Inspired by Visual References)
+   Liquid Glass Design System (Adaptive Light & Dark Glass Material)
    ========================================================================== */
 
-/* Outer floating cockpit shell */
 .glass-cockpit-shell {
   border-radius: 28px;
   background: var(--theme-glass-bg);
@@ -118,29 +124,27 @@
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--theme-glass-border);
   box-shadow:
-    0 24px 70px -16px rgba(0, 0, 0, 0.65),
+    0 24px 70px -16px rgba(0, 0, 0, 0.58),
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.14),
     inset 1px 0 0 0 rgba(255, 255, 255, 0.05);
 }
 
-/* Standard Liquid Glass Panel */
 .glass-panel {
   background: var(--theme-glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--theme-glass-border);
   box-shadow:
-    0 10px 36px 0 rgba(0, 0, 0, 0.32),
+    0 10px 36px 0 rgba(0, 0, 0, 0.28),
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.12),
     inset 1px 0 0 0 rgba(255, 255, 255, 0.04);
-  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+  transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
 }
 
 .glass-panel:hover {
   border-color: color-mix(in srgb, var(--theme-accent) 42%, var(--theme-glass-border));
 }
 
-/* Elevated Liquid Glass Panel */
 .glass-panel-elevated {
   background: var(--theme-glass-elevated);
   backdrop-filter: blur(22px);
@@ -148,42 +152,92 @@
   border: 1px solid var(--theme-glass-border);
   box-shadow:
     var(--theme-shadow),
-    0 18px 48px -12px rgba(0, 0, 0, 0.5),
+    0 18px 48px -12px rgba(0, 0, 0, 0.42),
     inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.18),
     inset 1px 0 0 0 rgba(255, 255, 255, 0.06);
-  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+  transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
 }
 
-/* Interactive Glass Cards with Specular Lift */
 .glass-card-interactive {
   background: var(--theme-glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--theme-glass-border);
   box-shadow:
-    0 8px 28px -6px rgba(0, 0, 0, 0.35),
+    0 8px 28px -6px rgba(0, 0, 0, 0.30),
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.12);
-  transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
 }
 
 .glass-card-interactive:hover {
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--theme-accent) 50%, var(--theme-glass-border));
   box-shadow:
-    0 16px 40px -10px rgba(0, 0, 0, 0.5),
-    0 0 20px -4px color-mix(in srgb, var(--theme-accent) 25%, transparent),
+    0 16px 40px -10px rgba(0, 0, 0, 0.44),
+    0 0 20px -4px color-mix(in srgb, var(--theme-accent) 24%, transparent),
     inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Floating Navigation Pill / Toolbar Container */
 .glass-nav-pill {
   background: var(--theme-glass-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--theme-glass-border);
   box-shadow:
-    0 12px 32px -8px rgba(0, 0, 0, 0.45),
+    0 12px 32px -8px rgba(0, 0, 0, 0.40),
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.glass-subpanel {
+  background: color-mix(in srgb, var(--theme-surface-muted) 65%, transparent);
+  border: 1px solid var(--theme-glass-border);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.glass-subpanel:hover {
+  background: color-mix(in srgb, var(--theme-surface-muted) 88%, transparent);
+  border-color: color-mix(in srgb, var(--theme-accent) 36%, var(--theme-glass-border));
+}
+
+.glass-input {
+  background: color-mix(in srgb, var(--theme-surface-deep) 82%, transparent);
+  border: 1px solid var(--theme-glass-border);
+  color: var(--theme-text-strong);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: var(--theme-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 18%, transparent);
+}
+
+/* Light mode delicate silk-glass shadows */
+:root[data-appearance="light"] .glass-panel,
+:root[data-appearance="light"] .glass-card-interactive,
+:root[data-appearance="light"] .glass-nav-pill {
+  box-shadow:
+    0 12px 34px -14px rgba(30, 26, 22, 0.12),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+:root[data-appearance="light"] .glass-panel-elevated {
+  box-shadow:
+    var(--theme-shadow),
+    0 18px 42px -16px rgba(30, 26, 22, 0.14),
+    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.92);
+}
+
+:root[data-appearance="light"] .glass-card-interactive:hover {
+  box-shadow:
+    0 16px 38px -12px rgba(30, 26, 22, 0.18),
+    0 0 18px -4px color-mix(in srgb, var(--theme-accent) 22%, transparent),
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.95);
+}
+
+:root[data-appearance="light"] .glass-subpanel {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75);
 }
 
 /* Glowing Multi-layer Liquid Orb Visual */
@@ -213,14 +267,15 @@
 [data-visual-effects="performance"] .glass-nav-pill {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .glass-panel,
   .glass-panel-elevated,
   .glass-card-interactive,
-  .glass-cockpit-shell {
+  .glass-cockpit-shell,
+  .glass-subpanel {
     transition: none !important;
     transform: none !important;
   }

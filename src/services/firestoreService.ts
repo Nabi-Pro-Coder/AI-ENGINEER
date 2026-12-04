@@ -18,7 +18,10 @@ import {
   AIConversationRecord,
   AIMessageRecord,
   BookmarkRecord,
+  BookmarkTargetType,
+  CustomLearningPathRecord,
   DebugSessionRecord,
+  FutureTechProgressRecord,
   InterviewSessionRecord,
   LearnerMemory,
   LessonProgressRecord,
@@ -30,6 +33,7 @@ import {
   RevisionItemRecord,
   StudyMaterialRecord,
   StudySessionRecord,
+  TechKnowledgeLevel,
   TutorModeId,
   UserNoteRecord,
   UserProjectRecord,
@@ -487,7 +491,7 @@ export function subscribeBookmarks(userId: string, onData: (items: BookmarkRecor
 export async function toggleBookmark(
   userId: string,
   item: {
-    targetType: 'lesson' | 'resource' | 'project' | 'note';
+    targetType: BookmarkTargetType;
     targetId: string;
     title: string;
     phaseId?: string;
@@ -719,7 +723,7 @@ export function subscribeAIMessages(
 
 export async function createAIConversation(
   userId: string,
-  data: { title: string; mode: TutorModeId; lessonId?: string; phaseId?: string }
+  data: { title: string; mode: TutorModeId; lessonId?: string; phaseId?: string; languageCode?: string; learningLanguageMode?: string }
 ): Promise<string> {
   const convId = `conv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const path = `users/${userId}/aiConversations/${convId}`;
@@ -730,12 +734,32 @@ export async function createAIConversation(
       mode: clampString(data.mode, 48),
       lessonId: clampString(data.lessonId, 64),
       phaseId: clampString(data.phaseId, 64),
+      languageCode: clampString(data.languageCode, 32),
+      learningLanguageMode: clampString(data.learningLanguageMode, 32),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     return convId;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAIConversationLanguage(
+  userId: string,
+  conversationId: string,
+  languageCode: string,
+  learningLanguageMode?: string
+): Promise<void> {
+  const path = `users/${userId}/aiConversations/${conversationId}`;
+  try {
+    await updateDoc(doc(db, 'users', userId, 'aiConversations', conversationId), {
+      languageCode,
+      learningLanguageMode,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
 
@@ -1133,6 +1157,166 @@ export async function clearUserSubcollection(userId: string, subcollectionName: 
   }
 }
 
+export function subscribeFutureTechProgress(
+  userId: string,
+  onData: (map: Record<string, FutureTechProgressRecord>) => void
+): () => void {
+  const path = `users/${userId}/futureTechProgress`;
+  const q = query(collection(db, 'users', userId, 'futureTechProgress'), where('userId', '==', userId));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const map: Record<string, FutureTechProgressRecord> = {};
+      snap.forEach((d) => {
+        map[d.id] = d.data() as FutureTechProgressRecord;
+      });
+      onData(map);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function upsertFutureTechProgress(
+  userId: string,
+  techId: string,
+  updates: Partial<
+    Pick<
+      FutureTechProgressRecord,
+      | 'explored'
+      | 'completedLessonIds'
+      | 'completedProjectIds'
+      | 'completedProjectSteps'
+      | 'bestAssessmentScore'
+      | 'assessmentAttempts'
+      | 'notes'
+    >
+  >
+): Promise<void> {
+  const safeTechId = techId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+  const path = `users/${userId}/futureTechProgress/${safeTechId}`;
+  const ref = doc(db, 'users', userId, 'futureTechProgress', safeTechId);
+  try {
+    const snap = await getDoc(ref);
+      if (!snap.exists()) {
+      await setDoc(ref, {
+        userId,
+        techId: safeTechId,
+        explored: updates.explored ?? true,
+        completedLessonIds: clampStringList(updates.completedLessonIds, 20, 80),
+        completedProjectIds: clampStringList(updates.completedProjectIds, 15, 80),
+        completedProjectSteps: clampStringList(updates.completedProjectSteps, 60, 100),
+        bestAssessmentScore: Math.max(0, Math.min(100, Math.round(updates.bestAssessmentScore ?? 0))),
+        assessmentAttempts: Math.max(0, Math.min(500, Math.round(updates.assessmentAttempts ?? 0))),
+        notes: clampString(updates.notes, 4000),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.explored !== undefined) payload.explored = Boolean(updates.explored);
+      if (updates.completedLessonIds !== undefined) {
+        payload.completedLessonIds = clampStringList(updates.completedLessonIds, 20, 80);
+      }
+      if (updates.completedProjectIds !== undefined) {
+        payload.completedProjectIds = clampStringList(updates.completedProjectIds, 15, 80);
+      }
+      if (updates.completedProjectSteps !== undefined) {
+        payload.completedProjectSteps = clampStringList(updates.completedProjectSteps, 60, 100);
+      }
+      if (updates.bestAssessmentScore !== undefined) {
+        payload.bestAssessmentScore = Math.max(0, Math.min(100, Math.round(updates.bestAssessmentScore)));
+      }
+      if (updates.assessmentAttempts !== undefined) {
+        payload.assessmentAttempts = Math.max(0, Math.min(500, Math.round(updates.assessmentAttempts)));
+      }
+      if (updates.notes !== undefined) payload.notes = clampString(updates.notes, 4000);
+      await updateDoc(ref, payload);
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeCustomLearningPaths(
+  userId: string,
+  onData: (paths: CustomLearningPathRecord[]) => void
+): () => void {
+  const path = `users/${userId}/customLearningPaths`;
+  const q = query(collection(db, 'users', userId, 'customLearningPaths'), where('userId', '==', userId));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => ({ ...(d.data() as Omit<CustomLearningPathRecord, 'id'>), id: d.id }))
+        .sort((a, b) => toMillis(b.updatedAt) - toMillis(a.updatedAt));
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function createCustomLearningPath(
+  userId: string,
+  data: {
+    title: string;
+    goal: string;
+    targetLevel: TechKnowledgeLevel;
+    techIds: string[];
+    notes?: string;
+  }
+): Promise<string> {
+  const pathId = `path_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const path = `users/${userId}/customLearningPaths/${pathId}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'customLearningPaths', pathId), {
+      userId,
+      title: clampString(data.title, 180) || 'Custom Learning Path',
+      goal: clampString(data.goal, 500),
+      targetLevel: data.targetLevel,
+      techIds: clampStringList(data.techIds, 40, 100),
+      completedTechIds: [],
+      notes: clampString(data.notes, 4000),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return pathId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCustomLearningPath(
+  userId: string,
+  pathId: string,
+  updates: Partial<Pick<CustomLearningPathRecord, 'title' | 'goal' | 'targetLevel' | 'techIds' | 'completedTechIds' | 'notes'>>
+): Promise<void> {
+  const path = `users/${userId}/customLearningPaths/${pathId}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.title !== undefined) payload.title = clampString(updates.title, 180) || 'Custom Learning Path';
+    if (updates.goal !== undefined) payload.goal = clampString(updates.goal, 500);
+    if (updates.targetLevel !== undefined) payload.targetLevel = updates.targetLevel;
+    if (updates.techIds !== undefined) payload.techIds = clampStringList(updates.techIds, 40, 100);
+    if (updates.completedTechIds !== undefined) payload.completedTechIds = clampStringList(updates.completedTechIds, 40, 100);
+    if (updates.notes !== undefined) payload.notes = clampString(updates.notes, 4000);
+    await updateDoc(doc(db, 'users', userId, 'customLearningPaths', pathId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCustomLearningPath(userId: string, pathId: string): Promise<void> {
+  const path = `users/${userId}/customLearningPaths/${pathId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'customLearningPaths', pathId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 export async function resetAllLearningProgress(userId: string): Promise<void> {
   const subcollections = [
     'lessonProgress',
@@ -1144,6 +1328,7 @@ export async function resetAllLearningProgress(userId: string): Promise<void> {
     'resourceStatus',
     'debugSessions',
     'interviewSessions',
+    'futureTechProgress',
   ];
   for (const col of subcollections) {
     await clearUserSubcollection(userId, col);

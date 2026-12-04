@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { ALL_LESSONS, LESSON_MAP, PHASE_MAP } from '../data/curriculum';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
+import { BilingualLearningBar } from '../components/BilingualLearningBar';
 import {
   evaluateUnderstanding,
   EvaluateUnderstandingResponse,
@@ -34,6 +36,20 @@ import {
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
 type LessonTabId = 'learn' | 'notes' | 'videos' | 'practice' | 'quiz' | 'ai-doubts' | 'resources';
+
+interface TranslatedLessonPayload {
+  [key: string]: unknown;
+  objectives: string[];
+  simpleExplanation: string;
+  realLifeAnalogy: string;
+  technicalExplanation: string;
+  whyItMattersInAI: string;
+  projectApplication: string;
+  summary: string;
+  importantPoints: string[];
+  vocabulary: { term: string; definition: string }[];
+  commonMistakes: { mistake: string; why: string; fix: string }[];
+}
 
 const TABS: { id: LessonTabId; label: string }[] = [
   { id: 'learn', label: 'Learn' },
@@ -67,14 +83,45 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
     notify,
   } = useAcademy();
 
+  const { language, languageMeta, learningMode, t } = useLanguage();
+
   const lesson = LESSON_MAP[lessonId] || ALL_LESSONS[0];
   const phase = PHASE_MAP[lesson.phaseId];
   const progress = lessonProgress[lesson.id];
 
   const [activeTab, setActiveTab] = useState<LessonTabId>(
-    (TABS.some((t) => t.id === selectedLessonTab) ? selectedLessonTab : 'learn') as LessonTabId
+    (TABS.some((tb) => tb.id === selectedLessonTab) ? selectedLessonTab : 'learn') as LessonTabId
   );
   const [diagramError, setDiagramError] = useState(false);
+
+  // Bilingual / Translated lesson state (non-destructive)
+  const [translatedLesson, setTranslatedLesson] = useState<{
+    data: TranslatedLessonPayload;
+    mode: 'translate' | 'bilingual';
+    fromCache: boolean;
+  } | null>(null);
+
+  React.useEffect(() => {
+    setTranslatedLesson(null);
+  }, [lesson.id]);
+
+  const sourceLessonPayload: TranslatedLessonPayload = useMemo(
+    () => ({
+      objectives: lesson.objectives,
+      simpleExplanation: lesson.simpleExplanation,
+      realLifeAnalogy: lesson.realLifeAnalogy,
+      technicalExplanation: lesson.technicalExplanation,
+      whyItMattersInAI: lesson.whyItMattersInAI,
+      projectApplication: lesson.projectApplication,
+      summary: lesson.summary,
+      importantPoints: lesson.importantPoints,
+      vocabulary: lesson.vocabulary,
+      commonMistakes: lesson.commonMistakes,
+    }),
+    [lesson]
+  );
+
+  const displayedLessonData = translatedLesson ? translatedLesson.data : sourceLessonPayload;
 
   // Practice hints/solutions reveal state
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
@@ -172,6 +219,9 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
         lessonSummary: `${lesson.simpleExplanation}\n${lesson.technicalExplanation}`,
         keyPoints: lesson.importantPoints,
         studentExplanation: teachBackText.trim(),
+        languageCode: language,
+        languageName: languageMeta.englishName,
+        learningLanguageMode: learningMode,
       });
       setVerifyResult(res);
       if (res.passed) {
@@ -265,6 +315,9 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
       const resp = await sendTutorMessage({
         message: trimmed,
         mode: 'explain_simply',
+        languageCode: language,
+        languageName: languageMeta.englishName,
+        learningLanguageMode: learningMode,
         history: doubtHistory.slice(-6),
         learnerMemory: {
           preferredName: learnerMemory?.preferredName || 'Student',
@@ -298,7 +351,7 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb + Controls */}
-      <div className="glass-panel-elevated rounded-2xl p-5 sm:p-6 space-y-4">
+      <div className="glass-panel-elevated rounded-3xl p-5 sm:p-7 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -306,26 +359,26 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Courses
+            {t('common.back')}
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => openMaterialGenerator({ scope: 'lesson', targetId: lesson.id })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/20 border border-violet-500/40 text-violet-200 hover:bg-violet-500/30 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-subpanel text-violet-200 text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-violet-300" />
-              Generate Material
+              {t('learning.generateStudyGuide')}
             </button>
 
             <button
               type="button"
               onClick={handleDownloadLessonMarkdown}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-subpanel text-slate-300 hover:text-white text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Download .md Notes
+              {t('common.download')} .md
             </button>
 
             <button
@@ -338,14 +391,14 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
                   phaseId: lesson.phaseId,
                 })
               }
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 bookmarked
                   ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:text-white'
+                  : 'glass-subpanel text-slate-300 hover:text-white'
               }`}
             >
               <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-current' : ''}`} />
-              {bookmarked ? 'Bookmarked' : 'Bookmark'}
+              {bookmarked ? t('notes.bookmarked') : 'Bookmark'}
             </button>
 
             <button
@@ -359,14 +412,14 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
                   setVerifyOpen(true);
                 }
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 progress?.completed
                   ? 'bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/30'
-                  : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                  : 'theme-btn-primary'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              {progress?.completed ? 'Completed' : 'Verify & Complete'}
+              {progress?.completed ? t('learning.completedBadge') : t('learning.markComplete')}
             </button>
           </div>
         </div>
@@ -383,13 +436,16 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
         </div>
 
         {/* Lesson Progress Bar + Prev/Next */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800/80">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[var(--theme-border)]">
           <div className="flex items-center gap-3 flex-1 min-w-[220px] max-w-md">
             <span className="text-xs text-slate-400 whitespace-nowrap">Lesson Progress</span>
-            <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="flex-1 h-2 rounded-full bg-slate-800/80 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-300"
-                style={{ width: `${lessonCompletionScore}%` }}
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${lessonCompletionScore}%`,
+                  backgroundColor: 'var(--theme-accent)',
+                }}
               />
             </div>
             <span className="text-xs font-mono text-white tabular-nums">
@@ -402,19 +458,19 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
               <button
                 type="button"
                 onClick={() => openLesson(prevLesson.id, 'learn')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-subpanel text-xs text-slate-300 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Previous
+                {t('common.previous')}
               </button>
             )}
             {nextLesson && (
               <button
                 type="button"
                 onClick={() => openLesson(nextLesson.id, 'learn')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-sky-300 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-subpanel text-xs text-sky-300 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Next Lesson
+                {t('common.next')}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -428,11 +484,19 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
                 activeTab === t.id
-                  ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                  ? 'glass-card-interactive text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/40 border-transparent'
               }`}
+              style={
+                activeTab === t.id
+                  ? {
+                      backgroundColor: 'color-mix(in srgb, var(--theme-accent) 16%, transparent)',
+                      borderColor: 'color-mix(in srgb, var(--theme-accent) 40%, transparent)',
+                    }
+                  : undefined
+              }
             >
               {t.label}
               {t.id === 'notes' && lessonNotes.length > 0 && ` (${lessonNotes.length})`}
@@ -445,52 +509,70 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
 
       {/* TAB 1: LEARN */}
       {activeTab === 'learn' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 space-y-6">
-            {/* Learning Objectives & Subtopics */}
-            <div className="glass-panel rounded-2xl p-6 space-y-4">
-              <h2 className="text-base font-display font-semibold text-white">
-                Learning Objectives & Covered Topics
-              </h2>
-              <ul className="space-y-2">
-                {lesson.objectives.map((obj, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-                    <span>{obj}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pt-2 border-t border-slate-800/80 text-xs text-slate-400">
-                Subtopics: {lesson.subtopics.join(' · ')}
-              </div>
-            </div>
+        <div className="space-y-4">
+          <BilingualLearningBar
+            cacheId={`lesson-${lesson.id}`}
+            domainHint={`AI Engineering Lesson: ${lesson.title}`}
+            sourcePayload={sourceLessonPayload}
+            isTranslated={Boolean(translatedLesson)}
+            translatedMode={translatedLesson?.mode || null}
+            fromCache={Boolean(translatedLesson?.fromCache)}
+            onTranslated={(res, modeUsed, hit) =>
+              setTranslatedLesson({ data: res, mode: modeUsed, fromCache: hit })
+            }
+            onShowOriginal={() => setTranslatedLesson(null)}
+          />
 
-            {/* Simple Explanation + Real-Life Analogy */}
-            <div className="glass-panel rounded-2xl p-6 space-y-5">
-              <div className="space-y-2">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-8 space-y-6">
+              {/* Learning Objectives & Subtopics */}
+              <div className="glass-panel rounded-2xl p-6 space-y-4">
                 <h2 className="text-base font-display font-semibold text-white">
-                  Intuition First: Simple Explanation
+                  {t('learning.lessonObjectives')}
                 </h2>
-                <p className="text-sm text-slate-300 leading-relaxed">{lesson.simpleExplanation}</p>
-              </div>
-
-              <div className="rounded-xl bg-violet-500/10 border border-violet-500/25 p-4 space-y-1.5">
-                <div className="text-xs font-mono uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
-                  <Lightbulb className="w-3.5 h-3.5" />
-                  Real-Life Analogy
+                <ul className="space-y-2">
+                  {(displayedLessonData.objectives || lesson.objectives).map((obj, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-300">
+                      <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                      <span>{obj}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="pt-2 border-t border-slate-800/80 text-xs text-slate-400">
+                  Subtopics: {lesson.subtopics.join(' · ')}
                 </div>
-                <p className="text-sm text-slate-200 leading-relaxed">{lesson.realLifeAnalogy}</p>
               </div>
 
-              <div className="space-y-2 pt-2">
-                <h2 className="text-base font-display font-semibold text-white">
-                  Engineering Deep Dive
-                </h2>
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  {lesson.technicalExplanation}
-                </p>
+              {/* Simple Explanation + Real-Life Analogy */}
+              <div className="glass-panel rounded-2xl p-6 space-y-5">
+                <div className="space-y-2">
+                  <h2 className="text-base font-display font-semibold text-white">
+                    {t('learning.simpleExplanation')}
+                  </h2>
+                  <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
+                    {displayedLessonData.simpleExplanation || lesson.simpleExplanation}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-violet-500/10 border border-violet-500/25 p-4 space-y-1.5">
+                  <div className="text-xs font-mono uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    {t('learning.realLifeAnalogy')}
+                  </div>
+                  <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                    {displayedLessonData.realLifeAnalogy || lesson.realLifeAnalogy}
+                  </p>
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <h2 className="text-base font-display font-semibold text-white">
+                    {t('learning.technicalExplanation')}
+                  </h2>
+                  <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
+                    {displayedLessonData.technicalExplanation || lesson.technicalExplanation}
+                  </p>
+                </div>
               </div>
-            </div>
 
             {/* Architectural Diagram or Flow */}
             {lesson.diagram && (
@@ -609,10 +691,10 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
             <div className="glass-panel rounded-2xl p-6 space-y-4">
               <h2 className="text-base font-display font-semibold text-white flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400" />
-                Common Beginner & Production Mistakes
+                {t('learning.commonMistakes')}
               </h2>
               <div className="space-y-3">
-                {lesson.commonMistakes.map((cm, idx) => (
+                {(displayedLessonData.commonMistakes || lesson.commonMistakes).map((cm, idx) => (
                   <div
                     key={idx}
                     className="rounded-xl bg-slate-900/70 border border-slate-800/90 p-4 space-y-1.5 text-xs"
@@ -630,22 +712,28 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
           <div className="lg:col-span-4 space-y-6">
             <div className="glass-panel rounded-2xl p-5 space-y-3">
               <h3 className="text-sm font-display font-semibold text-white">
-                Why This Matters in AI
+                {t('learning.whyItMatters')}
               </h3>
-              <p className="text-xs text-slate-300 leading-relaxed">{lesson.whyItMattersInAI}</p>
+              <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                {displayedLessonData.whyItMattersInAI || lesson.whyItMattersInAI}
+              </p>
               <div className="pt-2 border-t border-slate-800/80">
                 <div className="text-xs font-semibold text-sky-300 mb-1">Project Connection</div>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  {lesson.projectApplication}
+                <p className="text-xs text-slate-400 leading-relaxed whitespace-pre-line">
+                  {displayedLessonData.projectApplication || lesson.projectApplication}
                 </p>
               </div>
             </div>
 
             <div className="glass-panel rounded-2xl p-5 space-y-3">
-              <h3 className="text-sm font-display font-semibold text-white">Key Takeaways</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">{lesson.summary}</p>
+              <h3 className="text-sm font-display font-semibold text-white">
+                {t('learning.summary')}
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                {displayedLessonData.summary || lesson.summary}
+              </p>
               <ul className="space-y-1.5 pt-1">
-                {lesson.importantPoints.map((pt, idx) => (
+                {(displayedLessonData.importantPoints || lesson.importantPoints).map((pt, idx) => (
                   <li key={idx} className="flex items-start gap-2 text-xs text-slate-300">
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                     <span>{pt}</span>
@@ -655,9 +743,11 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
             </div>
 
             <div className="glass-panel rounded-2xl p-5 space-y-3">
-              <h3 className="text-sm font-display font-semibold text-white">Core Vocabulary</h3>
+              <h3 className="text-sm font-display font-semibold text-white">
+                {t('learning.vocabulary')}
+              </h3>
               <div className="space-y-2.5">
-                {lesson.vocabulary.map((v, idx) => (
+                {(displayedLessonData.vocabulary || lesson.vocabulary).map((v, idx) => (
                   <div key={idx} className="pb-2 border-b border-slate-800/70 last:border-0 last:pb-0">
                     <div className="text-xs font-semibold text-cyan-300">{v.term}</div>
                     <div className="text-xs text-slate-400 mt-0.5 leading-relaxed">
@@ -689,6 +779,7 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
               </div>
             )}
           </div>
+          </div>
         </div>
       )}
 
@@ -697,7 +788,7 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handleSaveLessonNote}
-            className="lg:col-span-5 glass-panel rounded-2xl p-6 space-y-4 h-fit"
+            className="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-4 h-fit"
           >
             <h2 className="text-base font-display font-semibold text-white flex items-center gap-2">
               <StickyNote className="w-4 h-4 text-sky-400" />
@@ -709,7 +800,7 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
                 type="text"
                 value={noteTitle}
                 onChange={(e) => setNoteTitle(e.target.value)}
-                className="w-full rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
+                className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white"
               />
             </div>
             <div className="space-y-1.5">
@@ -719,13 +810,13 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
                 value={noteContent}
                 onChange={(e) => setNoteContent(e.target.value)}
                 placeholder="Summarize key formulas, gotchas, or code snippets in your own words..."
-                className="w-full rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+                className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white placeholder-slate-500"
               />
             </div>
             <button
               type="submit"
               disabled={savingNote || !noteContent.trim()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors cursor-pointer"
+              className="theme-btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl disabled:opacity-50 font-semibold text-sm transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               {savingNote ? 'Saving...' : 'Save Note to Lesson'}
@@ -1145,12 +1236,12 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
               value={doubtInput}
               onChange={(e) => setDoubtInput(e.target.value)}
               placeholder={`Ask anything about ${lesson.title}...`}
-              className="flex-1 rounded-xl bg-slate-950/80 border border-slate-800 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+              className="flex-1 rounded-xl glass-input px-4 py-2.5 text-sm text-white placeholder-slate-500"
             />
             <button
               type="submit"
               disabled={doubtLoading || !doubtInput.trim()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm cursor-pointer"
+              className="theme-btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl disabled:opacity-50 font-semibold text-sm cursor-pointer"
             >
               <Send className="w-4 h-4" />
               {doubtLoading ? 'Thinking...' : 'Ask'}
@@ -1193,11 +1284,11 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
       {/* Teach-Back Understanding Verification Modal */}
       {verifyOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setVerifyOpen(false)}
         >
           <div
-            className="w-full max-w-xl glass-panel-elevated rounded-2xl p-6 space-y-4 border border-slate-700"
+            className="w-full max-w-xl glass-panel-elevated rounded-3xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -1229,7 +1320,7 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
                 value={teachBackText}
                 onChange={(e) => setTeachBackText(e.target.value)}
                 placeholder="Write a 2–5 sentence explanation in your own words..."
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+                className="w-full rounded-xl glass-input p-3.5 text-sm text-white placeholder-slate-500"
               />
 
               {verifyError && (
@@ -1281,7 +1372,7 @@ export const LessonWorkspaceView: React.FC<{ lessonId: string }> = ({ lessonId }
                 <button
                   type="submit"
                   disabled={verifying || teachBackText.trim().length < 15}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-xs cursor-pointer"
+                  className="theme-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl disabled:opacity-50 font-semibold text-xs cursor-pointer"
                 >
                   {verifying ? 'Evaluating...' : 'Evaluate & Complete Lesson'}
                 </button>

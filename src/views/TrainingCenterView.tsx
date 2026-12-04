@@ -17,6 +17,8 @@ import {
   PHASE_MAP,
 } from '../data/curriculum';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
+import { BilingualLearningBar } from '../components/BilingualLearningBar';
 import { QuizQuestion } from '../types/academy';
 
 type QuizModeName =
@@ -44,11 +46,11 @@ export const TrainingCenterView: React.FC = () => {
     quizAttempts,
     submitQuizAttempt,
     openLesson,
-    openTutorWithPrompt,
     saveNoteRecord,
     learnerMemory,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [selectedMode, setSelectedMode] = useState<QuizModeName>('Quick quiz');
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>(
@@ -63,6 +65,9 @@ export const TrainingCenterView: React.FC = () => {
   );
 
   const [activeQuestions, setActiveQuestions] = useState<QuizQuestion[]>([]);
+  const [translatedQuestions, setTranslatedQuestions] = useState<
+    Record<string, { question: string; options: string[]; explanation: string; fromCache: boolean; mode: 'translate' | 'bilingual' }>
+  >({});
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [startTime, setStartTime] = useState<number>(0);
@@ -183,12 +188,12 @@ export const TrainingCenterView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header & Configuration */}
-      <div className="glass-panel-elevated rounded-2xl p-6 space-y-5">
+      <div className="glass-panel-elevated rounded-3xl p-6 sm:p-7 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl font-display font-bold text-white flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-white flex items-center gap-2">
               <GraduationCap className="w-5 h-5 text-sky-400" />
-              Adaptive Training Center
+              {t('nav.training')}
             </h1>
             <p className="text-sm text-slate-400 mt-0.5">
               {ALL_QUIZ_QUESTIONS.length} preloaded engineering questions across 7 test modes with
@@ -196,7 +201,7 @@ export const TrainingCenterView: React.FC = () => {
             </p>
           </div>
           <div className="text-right">
-            <div className="text-xs font-mono uppercase tracking-wider text-violet-300">
+            <div className="text-xs font-mono uppercase tracking-wider text-violet-300 tabular-nums">
               Adaptive Level {difficultyFilter}/5
             </div>
             <div className="text-xs text-slate-400 mt-0.5 tabular-nums">
@@ -206,20 +211,28 @@ export const TrainingCenterView: React.FC = () => {
         </div>
 
         {/* Mode Selector */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {QUIZ_MODES.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setSelectedMode(m.id)}
-              className={`px-3 py-2.5 rounded-xl border text-xs font-medium text-left transition-colors cursor-pointer ${
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium text-left transition-all cursor-pointer ${
                 selectedMode === m.id
-                  ? 'bg-sky-500/15 border-sky-500/40 text-white'
-                  : 'bg-slate-900/65 border-slate-800 text-slate-400 hover:text-white'
+                  ? 'glass-card-interactive text-white'
+                  : 'glass-subpanel text-slate-400 hover:text-white'
               }`}
+              style={
+                selectedMode === m.id
+                  ? {
+                      backgroundColor: 'color-mix(in srgb, var(--theme-accent) 16%, transparent)',
+                      borderColor: 'color-mix(in srgb, var(--theme-accent) 45%, transparent)',
+                    }
+                  : undefined
+              }
             >
-              <div>{m.id}</div>
-              <div className="text-[11px] font-mono text-slate-500 mt-0.5">{m.count} Qs</div>
+              <div className="truncate">{m.id}</div>
+              <div className="text-[11px] font-mono text-slate-500 mt-0.5 tabular-nums">{m.count} Qs</div>
             </button>
           ))}
         </div>
@@ -231,7 +244,7 @@ export const TrainingCenterView: React.FC = () => {
               <select
                 value={selectedPhaseId}
                 onChange={(e) => setSelectedPhaseId(e.target.value)}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+                className="w-full rounded-xl glass-input px-3 py-2.5 text-sm"
               >
                 {CURRICULUM_PHASES.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -248,7 +261,7 @@ export const TrainingCenterView: React.FC = () => {
               <select
                 value={selectedModuleId}
                 onChange={(e) => setSelectedModuleId(e.target.value)}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+                className="w-full rounded-xl glass-input px-3 py-2.5 text-sm"
               >
                 {selectedPhase.modules.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -265,7 +278,7 @@ export const TrainingCenterView: React.FC = () => {
               <select
                 value={selectedLessonId}
                 onChange={(e) => setSelectedLessonId(e.target.value)}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+                className="w-full rounded-xl glass-input px-3 py-2.5 text-sm"
               >
                 {ALL_LESSONS.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -281,7 +294,7 @@ export const TrainingCenterView: React.FC = () => {
             <select
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(Number(e.target.value))}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3 py-2.5 text-sm"
             >
               <option value={1}>1 — Foundational</option>
               <option value={2}>2 — Beginner-Plus</option>
@@ -295,7 +308,7 @@ export const TrainingCenterView: React.FC = () => {
             <button
               type="button"
               onClick={handleLaunchQuiz}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="theme-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
               Start {selectedMode}
@@ -354,6 +367,10 @@ export const TrainingCenterView: React.FC = () => {
             const selected = answers[q.id];
             const isCorrect = selected === q.correctIndex;
             const sourceLesson = LESSON_MAP[q.lessonId];
+            const tr = translatedQuestions[q.id];
+            const dispQuestion = tr ? tr.question : q.question;
+            const dispOptions = tr && Array.isArray(tr.options) && tr.options.length === q.options.length ? tr.options : q.options;
+            const dispExplanation = tr ? tr.explanation : q.explanation;
 
             return (
               <div key={q.id} className="glass-panel rounded-2xl p-5 space-y-3">
@@ -364,10 +381,43 @@ export const TrainingCenterView: React.FC = () => {
                   <span>Level {q.difficulty}/5</span>
                 </div>
 
-                <p className="text-sm font-medium text-white leading-relaxed">{q.question}</p>
+                <BilingualLearningBar
+                  cacheId={`quiz-q-${q.id}`}
+                  domainHint={`Quiz Question on ${q.topic}`}
+                  sourcePayload={{
+                    question: q.question,
+                    options: q.options,
+                    explanation: q.explanation,
+                  }}
+                  isTranslated={Boolean(tr)}
+                  translatedMode={tr?.mode || null}
+                  fromCache={Boolean(tr?.fromCache)}
+                  compact
+                  onTranslated={(res, modeUsed, hit) =>
+                    setTranslatedQuestions((prev) => ({
+                      ...prev,
+                      [q.id]: {
+                        question: String(res.question || q.question),
+                        options: Array.isArray(res.options) ? (res.options as string[]) : q.options,
+                        explanation: String(res.explanation || q.explanation),
+                        mode: modeUsed,
+                        fromCache: hit,
+                      },
+                    }))
+                  }
+                  onShowOriginal={() =>
+                    setTranslatedQuestions((prev) => {
+                      const next = { ...prev };
+                      delete next[q.id];
+                      return next;
+                    })
+                  }
+                />
+
+                <p className="text-sm font-medium text-white leading-relaxed">{dispQuestion}</p>
 
                 <div className="space-y-2">
-                  {q.options.map((opt, oIdx) => {
+                  {dispOptions.map((opt, oIdx) => {
                     const chosen = selected === oIdx;
                     const right = oIdx === q.correctIndex;
                     let cls =
@@ -405,7 +455,7 @@ export const TrainingCenterView: React.FC = () => {
                     >
                       {isCorrect ? 'Correct' : 'Incorrect'} — Explanation
                     </div>
-                    <p className="text-slate-300 leading-relaxed">{q.explanation}</p>
+                    <p className="text-slate-300 leading-relaxed">{dispExplanation}</p>
                     {!isCorrect &&
                       selected !== undefined &&
                       q.wrongOptionExplanations[selected] && (

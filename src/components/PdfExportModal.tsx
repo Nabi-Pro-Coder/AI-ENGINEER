@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Download, FileText, X, Sparkles } from 'lucide-react';
+import { CheckCircle2, Download, FileText, X } from 'lucide-react';
 import { PdfExportOptions, PdfStyleId } from '../types/academy';
 import { generateAndDownloadPdf } from '../utils/pdfGenerator';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface PdfExportModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   markdownContent,
 }) => {
   const { user, learnerMemory, notify } = useAcademy();
+  const { t, formatDate } = useLanguage();
 
   const [title, setTitle] = useState(defaultTitle);
   const [subtitle, setSubtitle] = useState(defaultSubtitle || '');
@@ -45,7 +47,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   const handleExport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!markdownContent.trim()) {
-      notify('No content available for export.', 'error');
+      notify(t('errors.emptyContent'), 'error');
       return;
     }
     setExporting(true);
@@ -54,7 +56,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         title: title.trim() || defaultTitle,
         subtitle: subtitle.trim() || undefined,
         author: author.trim() || undefined,
-        dateLabel: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        dateLabel: formatDate(new Date()),
         style,
         includeCoverPage,
         includeToc,
@@ -63,12 +65,18 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         pageBreakOnChapter,
       };
 
-      const safeFilename = `${title.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 50)}_study_guide.pdf`;
+      const asciiSlug = title
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_|_$/g, '')
+        .slice(0, 48);
+      const safeFilename = `${asciiSlug || 'ai_academy'}_study_guide.pdf`;
       await generateAndDownloadPdf(markdownContent, options, safeFilename);
-      notify('PDF exported and downloaded successfully!', 'success');
+      notify(t('common.download'), 'success');
       onClose();
     } catch (err) {
-      notify((err as Error).message || 'PDF export failed.', 'error');
+      notify((err as Error).message || t('errors.pdfFailed'), 'error');
     } finally {
       setExporting(false);
     }
@@ -83,8 +91,8 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-display font-bold text-white">Export Study Material to PDF</h2>
-              <p className="text-xs text-slate-400">Generate a professional, publication-grade PDF document.</p>
+              <h2 className="text-base font-display font-bold text-white">{t('pdf.modalTitle')}</h2>
+              <p className="text-xs text-slate-400">{t('pdf.modalSubtitle')}</p>
             </div>
           </div>
           <button
@@ -96,10 +104,15 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
           </button>
         </div>
 
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2 flex items-center gap-2 text-xs text-emerald-200">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{t('pdf.unicodeReady')}</span>
+        </div>
+
         <form onSubmit={handleExport} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300">Document Title</label>
+              <label className="text-xs font-medium text-slate-300">{t('pdf.docTitle')}</label>
               <input
                 type="text"
                 value={title}
@@ -109,7 +122,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300">Subtitle</label>
+              <label className="text-xs font-medium text-slate-300">{t('pdf.docSubtitle')}</label>
               <input
                 type="text"
                 value={subtitle}
@@ -120,7 +133,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">Author / Scholar Name</label>
+            <label className="text-xs font-medium text-slate-300">{t('pdf.authorName')}</label>
             <input
               type="text"
               value={author}
@@ -130,7 +143,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-300">Select Visual Style & Palette</label>
+            <label className="text-xs font-medium text-slate-300">{t('pdf.visualStyle')}</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {STYLE_CARDS.map((st) => (
                 <button
@@ -161,7 +174,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 onChange={(e) => setIncludeCoverPage(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
               />
-              Cover Page
+              {t('pdf.includeCover')}
             </label>
             <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
               <input
@@ -170,7 +183,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 onChange={(e) => setIncludeToc(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
               />
-              Table of Contents
+              {t('pdf.includeToc')}
             </label>
             <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
               <input
@@ -179,7 +192,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 onChange={(e) => setIncludePageNumbers(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
               />
-              Page Numbers
+              {t('pdf.includePages')}
             </label>
             <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
               <input
@@ -188,7 +201,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 onChange={(e) => setIncludeHeaderFooter(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
               />
-              Running Headers
+              {t('pdf.includeHeaders')}
             </label>
             <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
               <input
@@ -197,7 +210,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 onChange={(e) => setPageBreakOnChapter(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
               />
-              Chapter Page Breaks
+              {t('pdf.chapterBreaks')}
             </label>
           </div>
 
@@ -207,7 +220,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-medium cursor-pointer"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -215,7 +228,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              {exporting ? 'Generating PDF...' : 'Download PDF'}
+              {exporting ? t('pdf.generatingPdf') : t('pdf.downloadPdf')}
             </button>
           </div>
         </form>

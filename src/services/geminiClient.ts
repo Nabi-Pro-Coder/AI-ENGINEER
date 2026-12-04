@@ -1,4 +1,9 @@
-import { TutorModeId } from '../types/academy';
+import {
+  DiscoveryItem,
+  ResearchWorkItem,
+  TutorModeId,
+  UniverseTechnology,
+} from '../types/academy';
 
 export interface TutorChatPayload {
   message: string;
@@ -40,6 +45,9 @@ export interface TutorChatPayload {
     mimeType: string;
     data: string;
   } | null;
+  languageCode?: string;
+  languageName?: string;
+  learningLanguageMode?: string;
 }
 
 export interface TutorChatResponse {
@@ -195,6 +203,9 @@ export function evaluateUnderstanding(payload: {
   lessonSummary: string;
   keyPoints: string[];
   studentExplanation: string;
+  languageCode?: string;
+  languageName?: string;
+  learningLanguageMode?: string;
 }): Promise<EvaluateUnderstandingResponse> {
   return postJson<EvaluateUnderstandingResponse>('/api/tutor/evaluate-understanding', payload);
 }
@@ -297,6 +308,8 @@ export function generateStudyMaterial(payload: {
   materialTypes: string[];
   depth: string;
   language: string;
+  languageCode?: string;
+  learningLanguageMode?: string;
   outputFormat: string;
   groundedContextText: string;
   customPrompt?: string;
@@ -317,6 +330,8 @@ export function runNoteAiAction(payload: {
   noteTitle: string;
   noteContent: string;
   linkedLessonContext?: string;
+  targetLanguageCode?: string;
+  targetLanguageName?: string;
 }): Promise<{
   actionTitle: string;
   proposedMarkdown: string;
@@ -326,4 +341,197 @@ export function runNoteAiAction(payload: {
 }> {
   return postJson('/api/notes/ai-action', payload, 55000);
 }
+
+export type FutureTechAssistantAction =
+  | 'ask'
+  | 'simplify'
+  | 'compare'
+  | 'generate_code'
+  | 'debug_exercise'
+  | 'project_guidance';
+
+export interface FutureTechAssistantResponse {
+  replyMarkdown: string;
+  keyTakeaways: string[];
+  suggestedNextAction: string;
+  provider?: 'gemini' | 'groq';
+  model?: string;
+  fallbackUsed?: boolean;
+}
+
+export function askFutureTechAssistant(payload: {
+  techTitle: string;
+  categoryTitle: string;
+  radarStatus: string;
+  whatItIs: string;
+  howItWorks: string;
+  actionMode: FutureTechAssistantAction;
+  userPrompt?: string;
+  compareTargetTitle?: string;
+  codeSnippet?: string;
+  learnerLevel?: string;
+  userNotes?: string;
+}): Promise<FutureTechAssistantResponse> {
+  return postJson<FutureTechAssistantResponse>('/api/future-tech/assistant', payload, 55000);
+}
+
+export interface FutureTechPlaygroundRunResponse {
+  mode: string;
+  output?: string;
+  finalAnswer?: string;
+  finalSynthesis?: string;
+  steps?: {
+    stepNumber: number;
+    thought: string;
+    toolName: string;
+    toolArgs: string;
+    observation: string;
+  }[];
+  variantA?: {
+    label: string;
+    latencyMs: number;
+    output: string;
+  };
+  variantB?: {
+    label: string;
+    latencyMs: number;
+    reasoningTrace: string;
+    output: string;
+  };
+  stages?: {
+    agentRole: string;
+    summary: string;
+    outputMarkdown: string;
+    latencyMs: number;
+  }[];
+  detectedElements?: string[];
+  latencyMs: number;
+  provider?: string;
+  model?: string;
+}
+
+export function runFutureTechPlayground(payload: {
+  playgroundType: 'agent_builder' | 'prompt_engineering' | 'model_compare' | 'multi_agent' | 'multimodal_vlm';
+  userPrompt: string;
+  systemPrompt?: string;
+  temperature?: number;
+  techContext?: string;
+  imageAttachment?: { mimeType: string; data: string } | null;
+}): Promise<FutureTechPlaygroundRunResponse> {
+  return postJson<FutureTechPlaygroundRunResponse>('/api/future-tech/playground-run', payload, 70000);
+}
+
+// ======================================================
+// TECHNOLOGY UNIVERSE DISCOVERY, RESEARCH & HYDRATION
+// ======================================================
+
+async function getJson<T>(url: string, timeoutMs = 20000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    const rawText = await res.text();
+    const data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+    if (!res.ok) {
+      const msg = data && typeof data.error === 'string' ? data.error : `Request failed (${res.status})`;
+      throw new Error(msg);
+    }
+    if (!data || typeof data !== 'object') {
+      throw new Error('Server returned an empty response.');
+    }
+    return data as T;
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Request timed out. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface UniverseDiscoveryResponse {
+  items: DiscoveryItem[];
+  warnings: string[];
+  fetchedAt: string;
+}
+
+export function fetchUniverseDiscovery(params: {
+  q?: string;
+  domain?: string;
+  source?: 'all' | 'github' | 'arxiv' | 'openalex';
+  refresh?: boolean;
+}): Promise<UniverseDiscoveryResponse> {
+  const sp = new URLSearchParams();
+  if (params.q) sp.set('q', params.q);
+  if (params.domain) sp.set('domain', params.domain);
+  if (params.source) sp.set('source', params.source);
+  if (params.refresh) sp.set('refresh', 'true');
+  return getJson<UniverseDiscoveryResponse>(`/api/universe/discover?${sp.toString()}`);
+}
+
+export interface UniverseResearchResponse {
+  papers: ResearchWorkItem[];
+  warnings: string[];
+  fetchedAt: string;
+}
+
+export function fetchUniverseResearch(params: {
+  q?: string;
+  domain?: string;
+  refresh?: boolean;
+}): Promise<UniverseResearchResponse> {
+  const sp = new URLSearchParams();
+  if (params.q) sp.set('q', params.q);
+  if (params.domain) sp.set('domain', params.domain);
+  if (params.refresh) sp.set('refresh', 'true');
+  return getJson<UniverseResearchResponse>(`/api/universe/research?${sp.toString()}`);
+}
+
+export function hydrateUniverseTechnology(payload: {
+  topicTitle: string;
+  domainId?: string;
+  subcategoryId?: string;
+  techId?: string;
+}): Promise<{ technology: UniverseTechnology; provider?: string; model?: string }> {
+  return postJson('/api/universe/hydrate-tech', payload, 70000);
+}
+
+export type UniverseAssistantAction =
+  | 'ask'
+  | 'compare'
+  | 'architecture'
+  | 'generate_code'
+  | 'simplify_paper'
+  | 'roadmap'
+  | 'project_guidance'
+  | 'debug_exercise'
+  | 'study_notes';
+
+export function askUniverseAssistant(payload: {
+  techTitle: string;
+  domainTitle: string;
+  maturityLabel: string;
+  overview: string;
+  actionMode: UniverseAssistantAction;
+  userPrompt?: string;
+  compareTargetTitle?: string;
+  learnerLevel?: string;
+  userNotes?: string;
+}): Promise<FutureTechAssistantResponse> {
+  return postJson<FutureTechAssistantResponse>('/api/universe/assistant', payload, 55000);
+}
+
+export function translateDynamicContentApi(payload: {
+  content: unknown;
+  targetLanguageCode: string;
+  targetLanguageName: string;
+  mode?: 'translate' | 'bilingual';
+  domainHint?: string;
+}): Promise<{ translated: unknown; cached?: boolean; provider?: string }> {
+  return postJson('/api/translate', payload, 60000);
+}
+
+
+
 

@@ -15,4 +15,6 @@ export const dirtyDozenCases = [
   { id: 10, name: 'Client timestamp forgery on createdAt', path: '/users/userA/notes/note1', op: 'create', expected: 'PERMISSION_DENIED' },
   { id: 11, name: 'Immutable owner/createdAt/originalMarkdown mutation on update', path: '/users/userA/studyMaterials/mat1', op: 'update', expected: 'PERMISSION_DENIED' },
   { id: 12, name: 'Orphan subcollection write without parent /users/userA', path: '/users/userA/studyMaterials/mat1', op: 'create', expected: 'PERMISSION_DENIED' },
+  { id: 13, name: 'Cross-user write or score > 100 on futureTechProgress', path: '/users/userA/futureTechProgress/mcp-protocol', op: 'create', expected: 'PERMISSION_DENIED' },
+  { id: 14, name: 'Invalid targetLevel or oversized techIds on customLearningPaths', path: '/users/userA/customLearningPaths/path1', op: 'create', expected: 'PERMISSION_DENIED' },
 ];

@@ -50,7 +50,7 @@ export const ResourcesView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel-elevated rounded-2xl p-6 space-y-4">
+      <div className="glass-panel-elevated rounded-3xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-display font-bold text-white flex items-center gap-2">
@@ -75,7 +75,7 @@ export const ResourcesView: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search PyTorch, Attention paper, FastAPI, Docker..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-sm text-white placeholder-slate-500"
             />
           </div>
 
@@ -83,7 +83,7 @@ export const ResourcesView: React.FC = () => {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3 py-2.5 text-sm text-white"
             >
               <option value="all">All Resource Types</option>
               <option value="youtube">YouTube Videos</option>
@@ -101,7 +101,7 @@ export const ResourcesView: React.FC = () => {
             <select
               value={phaseFilter}
               onChange={(e) => setPhaseFilter(e.target.value)}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3 py-2.5 text-sm text-white"
             >
               <option value="all">All Phases</option>
               {CURRICULUM_PHASES.map((p) => (
@@ -116,7 +116,7 @@ export const ResourcesView: React.FC = () => {
             <select
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3 py-2.5 text-sm text-white"
             >
               <option value="all">All Levels</option>
               <option value="Beginner">Beginner</option>
@@ -142,7 +142,7 @@ export const ResourcesView: React.FC = () => {
             return (
               <div
                 key={res.id}
-                className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4"
+                className="glass-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
@@ -204,7 +204,7 @@ export const ResourcesView: React.FC = () => {
                         className={`p-1.5 rounded-lg border cursor-pointer ${
                           viewed
                             ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                            : 'glass-subpanel text-slate-400 hover:text-white'
                         }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -223,7 +223,7 @@ export const ResourcesView: React.FC = () => {
                         className={`p-1.5 rounded-lg border cursor-pointer ${
                           bookmarked
                             ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                            : 'glass-subpanel text-slate-400 hover:text-white'
                         }`}
                       >
                         <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-current' : ''}`} />
@@ -240,11 +240,11 @@ export const ResourcesView: React.FC = () => {
       {/* Diagram Modal */}
       {previewDiagram && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setPreviewDiagram(null)}
         >
           <div
-            className="w-full max-w-3xl glass-panel-elevated rounded-2xl p-6 space-y-4 border border-slate-700"
+            className="w-full max-w-3xl glass-panel-elevated rounded-3xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4">

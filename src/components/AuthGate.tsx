@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { ArrowRight, BookOpen, BrainCircuit, Code2, Cpu, Layers, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSelectorPopover } from './LanguageSelectorPopover';
 
 export const AuthGate: React.FC = () => {
   const { signInWithGoogle } = useAcademy();
+  const { t } = useLanguage();
   const [signingIn, setSigningIn] = useState(false);
   const [imgError, setImgError] = useState(false);
 
@@ -28,31 +31,35 @@ export const AuthGate: React.FC = () => {
         }}
       />
 
-      <header className="relative z-10 border-b border-slate-800/70 bg-[var(--theme-glass-bg)] backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+      <header className="relative z-20 border-b border-slate-800/70 bg-[var(--theme-glass-bg)] backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
               <Cpu className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0 truncate">
               <span className="font-display font-semibold text-white tracking-tight">
-                AI Engineer Academy
+                {t('common.appName')}
               </span>
-              <span className="hidden sm:inline text-xs text-slate-400 ml-3">
-                Personal AI Learning OS
+              <span className="hidden sm:inline text-xs text-slate-400 ms-3">
+                {t('common.appSubtitle')}
               </span>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSignIn}
-            disabled={signingIn}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {signingIn ? 'Connecting...' : 'Sign in with Google'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <LanguageSelectorPopover compact showLearningModes={false} />
+
+            <button
+              type="button"
+              onClick={handleSignIn}
+              disabled={signingIn}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {signingIn ? t('auth.connecting') : t('auth.signInGoogle')}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -60,53 +67,43 @@ export const AuthGate: React.FC = () => {
         <div className="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-6">
             <p className="text-xs font-mono uppercase tracking-[0.2em] text-sky-400">
-              8-Phase Mastery · Zero-to-Production Curriculum
+              {t('auth.badge')}
             </p>
             <h1 className="text-4xl sm:text-5xl font-display font-bold text-white leading-[1.1] tracking-tight">
-              Your private AI research lab and engineering academy.
+              {t('auth.heroTitle')}
             </h1>
             <p className="text-base text-slate-300 leading-relaxed max-w-xl">
-              Master Python, Machine Learning, Deep Learning, Transformers, Prompt Engineering, RAG,
-              Fine-Tuning, AI Agents, and Production Deployment inside one structured workspace with
-              persistent memory, spaced repetition, and an adaptive AI Tutor.
+              {t('auth.heroSubtitle')}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
               <div className="glass-panel rounded-xl p-4 space-y-1">
                 <div className="flex items-center gap-2 text-sky-400 text-sm font-semibold">
                   <BookOpen className="w-4 h-4 shrink-0" />
-                  33 Complete Preloaded Lessons
+                  {t('auth.card1Title')}
                 </div>
-                <p className="text-xs text-slate-400">
-                  Analogies, line-by-line code walkthroughs, exercises, and curated docs.
-                </p>
+                <p className="text-xs text-slate-400">{t('auth.card1Desc')}</p>
               </div>
               <div className="glass-panel rounded-xl p-4 space-y-1">
                 <div className="flex items-center gap-2 text-violet-400 text-sm font-semibold">
                   <BrainCircuit className="w-4 h-4 shrink-0" />
-                  Persistent Tutor Memory
+                  {t('auth.card2Title')}
                 </div>
-                <p className="text-xs text-slate-400">
-                  Remembers weak topics, preferred explanation style, and study goals.
-                </p>
+                <p className="text-xs text-slate-400">{t('auth.card2Desc')}</p>
               </div>
               <div className="glass-panel rounded-xl p-4 space-y-1">
                 <div className="flex items-center gap-2 text-cyan-400 text-sm font-semibold">
                   <Code2 className="w-4 h-4 shrink-0" />
-                  Coding Lab & Training Center
+                  {t('auth.card3Title')}
                 </div>
-                <p className="text-xs text-slate-400">
-                  33 Python challenges with AI code analysis plus adaptive multi-mode exams.
-                </p>
+                <p className="text-xs text-slate-400">{t('auth.card3Desc')}</p>
               </div>
               <div className="glass-panel rounded-xl p-4 space-y-1">
                 <div className="flex items-center gap-2 text-emerald-400 text-sm font-semibold">
                   <Layers className="w-4 h-4 shrink-0" />
-                  22 Guided Portfolio Projects
+                  {t('auth.card4Title')}
                 </div>
-                <p className="text-xs text-slate-400">
-                  Architecture specs, step checklists, starter code, and verification tests.
-                </p>
+                <p className="text-xs text-slate-400">{t('auth.card4Desc')}</p>
               </div>
             </div>
 
@@ -118,11 +115,11 @@ export const AuthGate: React.FC = () => {
                 className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-semibold text-sm transition-all shadow-lg shadow-sky-500/20 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                {signingIn ? 'Opening Google Sign-In...' : 'Launch Learning OS'}
+                {signingIn ? t('auth.openingSignIn') : t('auth.launchButton')}
               </button>
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                Progress synced privately to your Firebase workspace
+                {t('auth.syncedNote')}
               </div>
             </div>
           </div>
@@ -141,25 +138,23 @@ export const AuthGate: React.FC = () => {
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-sky-950/40 p-8 text-center">
                     <Cpu className="w-12 h-12 text-sky-400 mb-3" />
-                    <p className="text-sm font-semibold text-white">AI Engineer Workstation</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Curriculum · Coding Lab · Tutor · Skill Map
-                    </p>
+                    <p className="text-sm font-semibold text-white">{t('auth.workstationTitle')}</p>
+                    <p className="text-xs text-slate-400 mt-1">{t('auth.workstationSub')}</p>
                   </div>
                 )}
               </div>
               <div className="p-5 grid grid-cols-3 gap-4 border-t border-slate-800/80 text-center">
                 <div>
                   <div className="text-xl font-display font-bold text-white tabular-nums">8</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Learning Phases</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{t('auth.statPhases')}</div>
                 </div>
                 <div>
                   <div className="text-xl font-display font-bold text-sky-400 tabular-nums">16</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Tracked AI Skills</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{t('auth.statSkills')}</div>
                 </div>
                 <div>
                   <div className="text-xl font-display font-bold text-violet-400 tabular-nums">22</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Capstone Projects</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{t('auth.statProjects')}</div>
                 </div>
               </div>
             </div>
@@ -168,8 +163,9 @@ export const AuthGate: React.FC = () => {
       </main>
 
       <footer className="relative z-10 border-t border-slate-800/60 py-4 px-6 text-center text-xs text-slate-500">
-        AI Engineer Academy · Built for deep structured engineering mastery
+        {t('auth.footer')}
       </footer>
     </div>
   );
 };
+

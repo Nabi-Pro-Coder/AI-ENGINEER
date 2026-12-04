@@ -4,8 +4,11 @@ import { auth, googleProvider } from '../lib/firebase';
 import {
   addAIMessage,
   createAIConversation,
+  updateAIConversationLanguage,
+  createCustomLearningPath,
   createNote,
   createStudyMaterial,
+  deleteCustomLearningPath,
   deleteLearningHistory,
   deleteNote,
   deletePaperAnalysis,
@@ -22,7 +25,9 @@ import {
   setResourceViewed,
   subscribeAIConversations,
   subscribeBookmarks,
+  subscribeCustomLearningPaths,
   subscribeDebugSessions,
+  subscribeFutureTechProgress,
   subscribeInterviewSessions,
   subscribeLearnerMemory,
   subscribeLessonProgress,
@@ -36,19 +41,32 @@ import {
   subscribeUserNotes,
   subscribeUserProjects,
   toggleBookmark,
+  updateCustomLearningPath,
   updateLearnerMemory,
   updateNote,
   updateStudyMaterial,
+  upsertFutureTechProgress,
   upsertLessonProgress,
   upsertRevisionItem,
   upsertUserProject,
 } from '../services/firestoreService';
 import { ALL_LESSONS, LESSON_MAP } from '../data/curriculum';
+import { FUTURE_TECH_MAP, FUTURE_TECHNOLOGIES } from '../data/futureTechnologies';
+import {
+  ALL_CURATED_UNIVERSE_TECHS,
+  UNIVERSE_CATALOG,
+  UNIVERSE_CATALOG_MAP,
+  resolveUniverseTechnology,
+} from '../data/universe/catalogIndex';
+import { UNIVERSE_DOMAINS } from '../data/universe/domains';
 import { ACADEMY_PROJECTS } from '../data/projects';
 import {
   AIConversationRecord,
   BookmarkRecord,
+  BookmarkTargetType,
+  CustomLearningPathRecord,
   DebugSessionRecord,
+  FutureTechProgressRecord,
   InterviewSessionRecord,
   LearnerMemory,
   LessonProgressRecord,
@@ -61,11 +79,37 @@ import {
   RevisionItemRecord,
   StudyMaterialRecord,
   StudySessionRecord,
+  TechKnowledgeLevel,
   TutorModeId,
+  UniverseDomainId,
+  UniverseTechnology,
   UserNoteRecord,
   UserProjectRecord,
 } from '../types/academy';
 import { computeDerivedStats, DerivedAcademyStats, scheduleNextRevision } from '../utils/analytics';
+
+export interface FutureTechHubStats {
+  totalTechnologies: number;
+  exploredCount: number;
+  completedLessonsCount: number;
+  totalTechLessons: number;
+  completedProjectsCount: number;
+  passedAssessmentsCount: number;
+  averageAssessmentScore: number | null;
+  skillsAcquired: string[];
+}
+
+export interface UniverseEcosystemStats {
+  totalDomains: number;
+  totalCatalogTechs: number;
+  exploredDomainsCount: number;
+  exploredTechsCount: number;
+  completedModulesCount: number;
+  completedProjectsCount: number;
+  passedAssessmentsCount: number;
+  skillsEarned: string[];
+  domainExploredCounts: Record<UniverseDomainId, number>;
+}
 
 export interface ToastNotice {
   id: string;
@@ -110,6 +154,39 @@ interface AcademyContextValue {
   debugSessions: DebugSessionRecord[];
   interviewSessions: InterviewSessionRecord[];
   studyMaterials: StudyMaterialRecord[];
+  futureTechProgress: Record<string, FutureTechProgressRecord>;
+  selectedFutureTechId: string | null;
+  openFutureTech: (techId: string | null) => void;
+  openUniverseTech: (techId: string | null) => void;
+  hydratedTechnologies: Record<string, UniverseTechnology>;
+  registerHydratedTechnology: (tech: UniverseTechnology) => void;
+  getUniverseTechnology: (techId: string) => UniverseTechnology | null;
+  customLearningPaths: CustomLearningPathRecord[];
+  createCustomPath: (data: {
+    title: string;
+    goal: string;
+    targetLevel: TechKnowledgeLevel;
+    techIds: string[];
+    notes?: string;
+  }) => Promise<string | null>;
+  updateCustomPath: (
+    pathId: string,
+    updates: Partial<Pick<CustomLearningPathRecord, 'title' | 'goal' | 'targetLevel' | 'techIds' | 'completedTechIds' | 'notes'>>
+  ) => Promise<void>;
+  removeCustomPath: (pathId: string) => Promise<void>;
+  toggleTechInCustomPath: (pathId: string, techId: string) => Promise<void>;
+  futureTechStats: FutureTechHubStats;
+  universeStats: UniverseEcosystemStats;
+  markFutureTechExplored: (techId: string) => Promise<void>;
+  toggleFutureTechLesson: (techId: string, lessonId: string) => Promise<void>;
+  toggleFutureTechProjectStep: (
+    techId: string,
+    projectId: string,
+    stepKey: string,
+    totalProjectSteps: number
+  ) => Promise<void>;
+  recordFutureTechAssessment: (techId: string, score: number) => Promise<void>;
+  saveFutureTechNotes: (techId: string, techNotes: string) => Promise<void>;
   materialDraftRequest: { scope: MaterialScope; targetId?: string; defaultTypes?: string[] } | null;
   openMaterialGenerator: (preset?: { scope: MaterialScope; targetId?: string; defaultTypes?: string[] }) => void;
   clearMaterialDraft: () => void;
@@ -157,6 +234,7 @@ interface AcademyContextValue {
     isBookmarked?: boolean;
     isPinned?: boolean;
     isFavorite?: boolean;
+    languageCode?: string;
   }) => Promise<string | null>;
   editNoteRecord: (
     noteId: string,
@@ -168,12 +246,12 @@ interface AcademyContextValue {
   editMaterialRecord: (materialId: string, updates: Partial<StudyMaterialRecord>) => Promise<void>;
   removeMaterialRecord: (materialId: string) => Promise<void>;
   toggleItemBookmark: (item: {
-    targetType: 'lesson' | 'resource' | 'project' | 'note';
+    targetType: BookmarkTargetType;
     targetId: string;
     title: string;
     phaseId?: string;
   }) => Promise<void>;
-  isBookmarked: (targetType: 'lesson' | 'resource' | 'project' | 'note', targetId: string) => boolean;
+  isBookmarked: (targetType: BookmarkTargetType, targetId: string) => boolean;
   updateProjectProgress: (
     projectId: string,
     updates: { status: 'not_started' | 'in_progress' | 'completed'; completedSteps?: string[]; notes?: string }
@@ -182,7 +260,8 @@ interface AcademyContextValue {
   markRevisionOutcome: (lessonId: string, outcome: 'understood' | 'needs_practice') => Promise<void>;
   addLessonToRevision: (lessonId: string, reason: string) => Promise<void>;
   toggleResourceViewed: (resourceId: string, viewed: boolean) => Promise<void>;
-  createTutorThread: (data: { title: string; mode: TutorModeId; lessonId?: string; phaseId?: string }) => Promise<string | null>;
+  createTutorThread: (data: { title: string; mode: TutorModeId; lessonId?: string; phaseId?: string; languageCode?: string; learningLanguageMode?: string }) => Promise<string | null>;
+  updateTutorThreadLanguage: (conversationId: string, languageCode: string, learningLanguageMode?: string) => Promise<void>;
   appendTutorMessage: (
     conversationId: string,
     msg: { role: 'user' | 'assistant'; content: string; mode?: TutorModeId; lessonId?: string }
@@ -232,6 +311,10 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [debugSessions, setDebugSessions] = useState<DebugSessionRecord[]>([]);
   const [interviewSessions, setInterviewSessions] = useState<InterviewSessionRecord[]>([]);
   const [studyMaterials, setStudyMaterials] = useState<StudyMaterialRecord[]>([]);
+  const [futureTechProgress, setFutureTechProgress] = useState<Record<string, FutureTechProgressRecord>>({});
+  const [selectedFutureTechId, setSelectedFutureTechId] = useState<string | null>(null);
+  const [hydratedTechnologies, setHydratedTechnologies] = useState<Record<string, UniverseTechnology>>({});
+  const [customLearningPaths, setCustomLearningPaths] = useState<CustomLearningPathRecord[]>([]);
   const [materialDraftRequest, setMaterialDraftRequest] = useState<{
     scope: MaterialScope;
     targetId?: string;
@@ -281,6 +364,8 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setDebugSessions([]);
         setInterviewSessions([]);
         setStudyMaterials([]);
+        setFutureTechProgress({});
+        setCustomLearningPaths([]);
       }
     });
     return () => unsub();
@@ -304,6 +389,8 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       subscribeDebugSessions(user.uid, setDebugSessions),
       subscribeInterviewSessions(user.uid, setInterviewSessions),
       subscribeStudyMaterials(user.uid, setStudyMaterials),
+      subscribeFutureTechProgress(user.uid, setFutureTechProgress),
+      subscribeCustomLearningPaths(user.uid, setCustomLearningPaths),
     ];
     return () => unsubs.forEach((fn) => fn());
   }, [user]);
@@ -649,14 +736,14 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const isBookmarked = useCallback(
-    (targetType: 'lesson' | 'resource' | 'project' | 'note', targetId: string) =>
+    (targetType: BookmarkTargetType, targetId: string) =>
       bookmarks.some((b) => b.targetType === targetType && b.targetId === targetId),
     [bookmarks]
   );
 
   const toggleItemBookmark = useCallback(
     async (item: {
-      targetType: 'lesson' | 'resource' | 'project' | 'note';
+      targetType: BookmarkTargetType;
       targetId: string;
       title: string;
       phaseId?: string;
@@ -750,9 +837,21 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const createTutorThread = useCallback(
-    async (data: { title: string; mode: TutorModeId; lessonId?: string; phaseId?: string }) => {
+    async (data: { title: string; mode: TutorModeId; lessonId?: string; phaseId?: string; languageCode?: string; learningLanguageMode?: string }) => {
       if (!user) return null;
       return await createAIConversation(user.uid, data);
+    },
+    [user]
+  );
+
+  const updateTutorThreadLanguage = useCallback(
+    async (conversationId: string, languageCode: string, learningLanguageMode?: string) => {
+      setAiConversations((prev) =>
+        prev.map((c) => (c.id === conversationId ? { ...c, languageCode, learningLanguageMode: learningLanguageMode as any } : c))
+      );
+      if (user) {
+        await updateAIConversationLanguage(user.uid, conversationId, languageCode, learningLanguageMode);
+      }
     },
     [user]
   );
@@ -833,6 +932,284 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     notify('All curriculum progress and quiz history reset.', 'info');
   }, [user, notify]);
 
+  const isKnownOrValidTechId = useCallback(
+    (techId: string | null | undefined): techId is string => {
+      if (!techId || typeof techId !== 'string') return false;
+      if (FUTURE_TECH_MAP[techId] || UNIVERSE_CATALOG_MAP[techId] || hydratedTechnologies[techId]) return true;
+      return /^[a-zA-Z0-9_-]{2,64}$/.test(techId);
+    },
+    [hydratedTechnologies]
+  );
+
+  const registerHydratedTechnology = useCallback((tech: UniverseTechnology) => {
+    setHydratedTechnologies((prev) => ({ ...prev, [tech.id]: tech }));
+  }, []);
+
+  const getUniverseTechnology = useCallback(
+    (techId: string) => resolveUniverseTechnology(techId, hydratedTechnologies),
+    [hydratedTechnologies]
+  );
+
+  const markFutureTechExplored = useCallback(
+    async (techId: string) => {
+      if (!user || !isKnownOrValidTechId(techId)) return;
+      const existing = futureTechProgress[techId];
+      if (existing?.explored) return;
+      await upsertFutureTechProgress(user.uid, techId, { explored: true });
+    },
+    [user, futureTechProgress, isKnownOrValidTechId]
+  );
+
+  const openUniverseTech = useCallback(
+    (techId: string | null) => {
+      setSelectedFutureTechId(techId);
+      setSelectedLessonId(null);
+      setActiveNavState('tech-universe');
+      if (techId && user && isKnownOrValidTechId(techId) && !futureTechProgress[techId]?.explored) {
+        upsertFutureTechProgress(user.uid, techId, { explored: true }).catch(() => {});
+      }
+    },
+    [user, futureTechProgress, isKnownOrValidTechId]
+  );
+
+  const openFutureTech = useCallback(
+    (techId: string | null) => {
+      openUniverseTech(techId);
+    },
+    [openUniverseTech]
+  );
+
+  const toggleFutureTechLesson = useCallback(
+    async (techId: string, lessonId: string) => {
+      if (!user || !isKnownOrValidTechId(techId)) return;
+      const current = futureTechProgress[techId]?.completedLessonIds || [];
+      const exists = current.includes(lessonId);
+      const next = exists ? current.filter((id) => id !== lessonId) : [...current, lessonId];
+      await upsertFutureTechProgress(user.uid, techId, {
+        explored: true,
+        completedLessonIds: next,
+      });
+      if (!exists) {
+        await logStudyActivity(user.uid, { minutes: 15, lessonsCompleted: 1 });
+        notify('Module stage marked completed (+15m logged).', 'success');
+      }
+    },
+    [user, futureTechProgress, isKnownOrValidTechId, notify]
+  );
+
+  const toggleFutureTechProjectStep = useCallback(
+    async (techId: string, projectId: string, stepKey: string, totalProjectSteps: number) => {
+      if (!user || !isKnownOrValidTechId(techId)) return;
+      const existing = futureTechProgress[techId];
+      const currentSteps = existing?.completedProjectSteps || [];
+      const exists = currentSteps.includes(stepKey);
+      const nextSteps = exists ? currentSteps.filter((s) => s !== stepKey) : [...currentSteps, stepKey];
+
+      const projectPrefix = `${projectId}:`;
+      const projectStepCount = nextSteps.filter((s) => s.startsWith(projectPrefix)).length;
+      const currentProjects = existing?.completedProjectIds || [];
+      let nextProjects = currentProjects.filter((id) => id !== projectId);
+      if (totalProjectSteps > 0 && projectStepCount >= totalProjectSteps) {
+        nextProjects = [...nextProjects, projectId];
+      }
+
+      await upsertFutureTechProgress(user.uid, techId, {
+        explored: true,
+        completedProjectSteps: nextSteps,
+        completedProjectIds: nextProjects,
+      });
+
+      if (!exists && totalProjectSteps > 0 && projectStepCount >= totalProjectSteps) {
+        await logStudyActivity(user.uid, { minutes: 20 });
+        notify('Project path completed! Skills & milestones recorded.', 'success');
+      }
+    },
+    [user, futureTechProgress, isKnownOrValidTechId, notify]
+  );
+
+  const recordFutureTechAssessment = useCallback(
+    async (techId: string, score: number) => {
+      if (!user || !isKnownOrValidTechId(techId)) return;
+      const existing = futureTechProgress[techId];
+      const prevBest = existing?.bestAssessmentScore || 0;
+      const nextBest = Math.max(prevBest, Math.round(score));
+      const attempts = (existing?.assessmentAttempts || 0) + 1;
+      await upsertFutureTechProgress(user.uid, techId, {
+        explored: true,
+        bestAssessmentScore: nextBest,
+        assessmentAttempts: attempts,
+      });
+      await logStudyActivity(user.uid, { minutes: 10, questionsAnswered: 5 });
+      notify(`Knowledge assessment recorded (${Math.round(score)}%).`, 'success');
+    },
+    [user, futureTechProgress, isKnownOrValidTechId, notify]
+  );
+
+  const saveFutureTechNotes = useCallback(
+    async (techId: string, techNotes: string) => {
+      if (!user || !isKnownOrValidTechId(techId)) return;
+      await upsertFutureTechProgress(user.uid, techId, {
+        explored: true,
+        notes: techNotes,
+      });
+      notify('Technology study notes saved.', 'success');
+    },
+    [user, isKnownOrValidTechId, notify]
+  );
+
+  const createCustomPath = useCallback(
+    async (data: {
+      title: string;
+      goal: string;
+      targetLevel: TechKnowledgeLevel;
+      techIds: string[];
+      notes?: string;
+    }) => {
+      if (!user) return null;
+      const id = await createCustomLearningPath(user.uid, data);
+      notify(`Custom learning path "${data.title}" saved.`, 'success');
+      return id;
+    },
+    [user, notify]
+  );
+
+  const updateCustomPath = useCallback(
+    async (
+      pathId: string,
+      updates: Partial<Pick<CustomLearningPathRecord, 'title' | 'goal' | 'targetLevel' | 'techIds' | 'completedTechIds' | 'notes'>>
+    ) => {
+      if (!user) return;
+      await updateCustomLearningPath(user.uid, pathId, updates);
+      notify('Learning path updated.', 'success');
+    },
+    [user, notify]
+  );
+
+  const removeCustomPath = useCallback(
+    async (pathId: string) => {
+      if (!user) return;
+      await deleteCustomLearningPath(user.uid, pathId);
+      notify('Learning path deleted.', 'info');
+    },
+    [user, notify]
+  );
+
+  const toggleTechInCustomPath = useCallback(
+    async (pathId: string, techId: string) => {
+      if (!user) return;
+      const target = customLearningPaths.find((p) => p.id === pathId);
+      if (!target) return;
+      const exists = target.completedTechIds.includes(techId);
+      const next = exists
+        ? target.completedTechIds.filter((id) => id !== techId)
+        : [...target.completedTechIds, techId];
+      await updateCustomLearningPath(user.uid, pathId, { completedTechIds: next });
+    },
+    [user, customLearningPaths]
+  );
+
+  const futureTechStats = useMemo<FutureTechHubStats>(() => {
+    const records = Object.values(futureTechProgress);
+    const exploredCount = records.filter((r) => r.explored).length;
+    const completedLessonsCount = records.reduce(
+      (sum, r) => sum + (r.completedLessonIds?.length || 0),
+      0
+    );
+    const totalTechLessons = FUTURE_TECHNOLOGIES.reduce((sum, t) => sum + t.lessons.length, 0);
+    const completedProjectsCount = records.reduce(
+      (sum, r) => sum + (r.completedProjectIds?.length || 0),
+      0
+    );
+    const attempted = records.filter((r) => (r.assessmentAttempts || 0) > 0);
+    const passedAssessmentsCount = attempted.filter((r) => r.bestAssessmentScore >= 70).length;
+    const averageAssessmentScore =
+      attempted.length > 0
+        ? Math.round(attempted.reduce((s, r) => s + r.bestAssessmentScore, 0) / attempted.length)
+        : null;
+
+    const skillsSet = new Set<string>();
+    FUTURE_TECHNOLOGIES.forEach((tech) => {
+      const rec = futureTechProgress[tech.id];
+      if (!rec) return;
+      const qualified =
+        (rec.completedLessonIds?.length || 0) >= 2 ||
+        (rec.completedProjectIds?.length || 0) >= 1 ||
+        (rec.bestAssessmentScore || 0) >= 70;
+      if (qualified) {
+        tech.skillsGained.forEach((sk) => skillsSet.add(sk));
+      }
+    });
+
+    return {
+      totalTechnologies: FUTURE_TECHNOLOGIES.length,
+      exploredCount,
+      completedLessonsCount,
+      totalTechLessons,
+      completedProjectsCount,
+      passedAssessmentsCount,
+      averageAssessmentScore,
+      skillsAcquired: Array.from(skillsSet),
+    };
+  }, [futureTechProgress]);
+
+  const universeStats = useMemo<UniverseEcosystemStats>(() => {
+    const domainExploredCounts = Object.fromEntries(
+      UNIVERSE_DOMAINS.map((d) => [d.id, 0])
+    ) as Record<UniverseDomainId, number>;
+
+    const records = Object.values(futureTechProgress);
+    const exploredTechsCount = records.filter((r) => r.explored).length;
+    const completedModulesCount = records.reduce(
+      (sum, r) => sum + (r.completedLessonIds?.length || 0),
+      0
+    );
+    const completedProjectsCount = records.reduce(
+      (sum, r) => sum + (r.completedProjectIds?.length || 0),
+      0
+    );
+    const passedAssessmentsCount = records.filter((r) => (r.bestAssessmentScore || 0) >= 70).length;
+
+    const skillsSet = new Set<string>();
+    const allKnownEntries = [
+      ...UNIVERSE_CATALOG.map((e) => ({ id: e.id, domainId: e.domainId, skills: e.skills })),
+      ...Object.values(hydratedTechnologies).map((t) => ({ id: t.id, domainId: t.domainId, skills: t.skillsGained })),
+      ...ALL_CURATED_UNIVERSE_TECHS.filter((c) => !UNIVERSE_CATALOG_MAP[c.id]).map((c) => ({
+        id: c.id,
+        domainId: c.domainId,
+        skills: c.skillsGained,
+      })),
+    ];
+
+    allKnownEntries.forEach((entry) => {
+      const rec = futureTechProgress[entry.id];
+      if (!rec) return;
+      if (rec.explored && domainExploredCounts[entry.domainId] !== undefined) {
+        domainExploredCounts[entry.domainId] += 1;
+      }
+      const qualified =
+        (rec.completedLessonIds?.length || 0) >= 2 ||
+        (rec.completedProjectIds?.length || 0) >= 1 ||
+        (rec.bestAssessmentScore || 0) >= 70;
+      if (qualified) {
+        entry.skills.forEach((sk) => skillsSet.add(sk));
+      }
+    });
+
+    const exploredDomainsCount = Object.values(domainExploredCounts).filter((c) => c > 0).length;
+
+    return {
+      totalDomains: UNIVERSE_DOMAINS.length,
+      totalCatalogTechs: UNIVERSE_CATALOG.length + Object.keys(hydratedTechnologies).length,
+      exploredDomainsCount,
+      exploredTechsCount,
+      completedModulesCount,
+      completedProjectsCount,
+      passedAssessmentsCount,
+      skillsEarned: Array.from(skillsSet),
+      domainExploredCounts,
+    };
+  }, [futureTechProgress, hydratedTechnologies]);
+
   const derivedStats = useMemo(
     () =>
       computeDerivedStats({
@@ -895,6 +1272,25 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     debugSessions,
     interviewSessions,
     studyMaterials,
+    futureTechProgress,
+    selectedFutureTechId,
+    openFutureTech,
+    openUniverseTech,
+    hydratedTechnologies,
+    registerHydratedTechnology,
+    getUniverseTechnology,
+    customLearningPaths,
+    createCustomPath,
+    updateCustomPath,
+    removeCustomPath,
+    toggleTechInCustomPath,
+    futureTechStats,
+    universeStats,
+    markFutureTechExplored,
+    toggleFutureTechLesson,
+    toggleFutureTechProjectStep,
+    recordFutureTechAssessment,
+    saveFutureTechNotes,
     materialDraftRequest,
     openMaterialGenerator,
     clearMaterialDraft,
@@ -924,6 +1320,7 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     addLessonToRevision,
     toggleResourceViewed,
     createTutorThread,
+    updateTutorThreadLanguage,
     appendTutorMessage,
     markAiMessageSaved,
     savePaperRecord,

@@ -1,13 +1,18 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bookmark,
   BookOpenCheck,
+  ExternalLink,
   FileText,
   FlaskConical,
+  Globe,
   HelpCircle,
   Layers,
   Loader2,
+  RefreshCw,
   Save,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -15,9 +20,14 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
-import { analyzeResearchPaper, askResearchPaper } from '../services/geminiClient';
+import {
+  analyzeResearchPaper,
+  askResearchPaper,
+  fetchUniverseResearch,
+} from '../services/geminiClient';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
-import { PaperAnalysisRecord } from '../types/academy';
+import { PaperAnalysisRecord, ResearchWorkItem } from '../types/academy';
+import { UNIVERSE_DOMAINS } from '../data/universe/domains';
 
 interface QaMessage {
   id: string;
@@ -32,11 +42,22 @@ export const ResearchCenterView: React.FC = () => {
     savePaperRecord,
     removePaperRecord,
     saveNoteRecord,
+    isBookmarked,
+    toggleItemBookmark,
     notify,
   } = useAcademy();
 
+  const [centerMode, setCenterMode] = useState<'analyzer' | 'explorer'>('analyzer');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showNewForm, setShowNewForm] = useState(paperAnalyses.length === 0);
+
+  // Live Research Explorer state (arXiv + OpenAlex)
+  const [researchQuery, setResearchQuery] = useState('');
+  const [researchDomain, setResearchDomain] = useState('all');
+  const [livePapers, setLivePapers] = useState<ResearchWorkItem[]>([]);
+  const [liveWarnings, setLiveWarnings] = useState<string[]>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [hasLoadedExplorer, setHasLoadedExplorer] = useState(false);
 
   // Input form state
   const [titleInput, setTitleInput] = useState('');
@@ -51,6 +72,59 @@ export const ResearchCenterView: React.FC = () => {
   const [qaHistory, setQaHistory] = useState<QaMessage[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadLiveResearch = async (refresh = false, customQuery?: string) => {
+    setLiveLoading(true);
+    try {
+      const domainObj =
+        researchDomain !== 'all'
+          ? UNIVERSE_DOMAINS.find((d) => d.id === researchDomain)
+          : undefined;
+      const q = (customQuery !== undefined ? customQuery : researchQuery).trim() || domainObj?.title || 'AI agents reasoning quantum robotics';
+      const res = await fetchUniverseResearch({
+        q,
+        domain: domainObj?.title,
+        refresh,
+      });
+      setLivePapers(res.papers || []);
+      setLiveWarnings(res.warnings || []);
+      setHasLoadedExplorer(true);
+    } catch (err) {
+      notify((err as Error).message || 'Could not load live research papers.', 'error');
+    } finally {
+      setLiveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (centerMode === 'explorer' && !hasLoadedExplorer && !liveLoading) {
+      loadLiveResearch(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centerMode]);
+
+  const handleAnalyzeLivePaper = (work: ResearchWorkItem) => {
+    setTitleInput(work.title);
+    setPdfBase64(null);
+    setPdfFileName(null);
+    const assembled = [
+      `Title: ${work.title}`,
+      work.authors.length ? `Authors: ${work.authors.join(', ')}` : '',
+      work.publishedDate ? `Published: ${work.publishedDate}` : '',
+      work.venue ? `Venue/Source: ${work.venue}` : `Source: ${work.source}`,
+      `URL: ${work.url}`,
+      work.pdfUrl ? `PDF: ${work.pdfUrl}` : '',
+      '',
+      'Abstract / Summary:',
+      work.summary || 'No summary returned by API.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    setPaperTextInput(assembled);
+    setShowNewForm(true);
+    setCenterMode('analyzer');
+    notify('Loaded live paper abstract into analyzer. Click "Analyze Paper" to generate the grounded breakdown.', 'info');
+  };
 
   const activePaper: PaperAnalysisRecord | null = useMemo(() => {
     if (showNewForm) return null;
@@ -200,79 +274,326 @@ export const ResearchCenterView: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left Saved Papers Library */}
-      <aside className="lg:col-span-4 glass-panel rounded-2xl p-4 space-y-4 h-fit">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-base font-display font-bold text-white flex items-center gap-2">
-              <FlaskConical className="w-4 h-4 text-cyan-400" />
-              AI Research Center
-            </h1>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Grounded PDF & paper breakdowns separating paper facts from AI intuition.
-            </p>
-          </div>
+    <div className="space-y-5">
+      {/* Mode Switch Header */}
+      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-display font-bold text-white flex items-center gap-2">
+            <FlaskConical className="w-4 h-4 text-cyan-400" />
+            AI &amp; Technology Research Center
+          </h1>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Search live arXiv &amp; OpenAlex literature across all 24 domains or upload PDFs for grounded claim verification.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowNewForm(true)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setCenterMode('analyzer')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              centerMode === 'analyzer'
+                ? 'theme-btn-primary border-transparent'
+                : 'glass-subpanel border-[var(--theme-border)] text-slate-300 hover:text-white'
+            }`}
           >
-            <Upload className="w-3.5 h-3.5" />
-            New Paper
+            <FileText className="w-3.5 h-3.5" />
+            <span>Analyzer &amp; Saved Library ({paperAnalyses.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCenterMode('explorer')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              centerMode === 'explorer'
+                ? 'theme-btn-primary border-transparent'
+                : 'glass-subpanel border-[var(--theme-border)] text-slate-300 hover:text-white'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Live Research Explorer (arXiv &amp; OpenAlex)</span>
           </button>
         </div>
+      </div>
 
-        <div className="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1">
-          {paperAnalyses.length === 0 ? (
-            <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-4 text-xs text-slate-400">
-              No saved paper analyses yet. Upload a PDF or paste any paper text to begin.
+      {centerMode === 'explorer' ? (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              loadLiveResearch(false);
+            }}
+            className="glass-panel rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={researchQuery}
+                  onChange={(e) => setResearchQuery(e.target.value)}
+                  placeholder="Search arXiv & OpenAlex papers (e.g., GRPO reasoning, quantum surface code, CRISPR prime editing, solid-state electrolyte)..."
+                  className="w-full glass-input rounded-xl pl-10 pr-4 py-2.5 text-xs text-white"
+                />
+              </div>
+
+              <select
+                value={researchDomain}
+                onChange={(e) => setResearchDomain(e.target.value)}
+                className="glass-input rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer md:w-56"
+              >
+                <option value="all" className="bg-slate-900">All 24 Technology Domains</option>
+                {UNIVERSE_DOMAINS.map((d) => (
+                  <option key={d.id} value={d.id} className="bg-slate-900">
+                    {String(d.number).padStart(2, '0')}. {d.title}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="submit"
+                disabled={liveLoading}
+                className="theme-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {liveLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Search className="w-3.5 h-3.5" />
+                )}
+                <span>Search Papers</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={liveLoading}
+                onClick={() => loadLiveResearch(true)}
+                className="glass-subpanel inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs text-slate-200 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${liveLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              {[
+                'LLM Reasoning & GRPO',
+                'Quantum Error Correction',
+                'CRISPR Prime Editing',
+                'Compact Fusion Tokamak',
+                '3D Gaussian Splatting',
+                'Post-Quantum Cryptography',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setResearchQuery(preset);
+                    loadLiveResearch(false, preset);
+                  }}
+                  className="px-2.5 py-1 rounded-lg glass-subpanel text-slate-300 hover:text-white cursor-pointer"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </form>
+
+          {liveWarnings.length > 0 && (
+            <div className="glass-subpanel rounded-xl px-4 py-2.5 text-xs text-amber-300">
+              {liveWarnings.join(' · ')}
+            </div>
+          )}
+
+          {liveLoading ? (
+            <div className="glass-panel rounded-2xl p-10 flex flex-col items-center justify-center gap-3 text-slate-300 text-xs">
+              <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
+              <span>Querying live arXiv &amp; OpenAlex APIs...</span>
+            </div>
+          ) : livePapers.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-10 text-center text-xs text-slate-400">
+              No live research works returned yet. Try another query or click Refresh.
             </div>
           ) : (
-            paperAnalyses.map((paper) => {
-              const selected = !showNewForm && activePaper?.id === paper.id;
-              return (
-                <div
-                  key={paper.id}
-                  className={`rounded-xl border p-3 transition-colors ${
-                    selected
-                      ? 'bg-sky-500/15 border-sky-500/40'
-                      : 'bg-slate-900/70 border-slate-800 hover:bg-slate-800/75'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(paper.id);
-                        setShowNewForm(false);
-                        setQaHistory([]);
-                      }}
-                      className="text-left flex-1 min-w-0 cursor-pointer"
-                    >
-                      <div className="text-xs font-semibold text-white truncate">{paper.title}</div>
-                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                        {paper.sourceLabel}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {livePapers.map((work) => {
+                const saved = isBookmarked('paper', work.id);
+                return (
+                  <div
+                    key={work.id}
+                    className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 border border-[var(--theme-border)]"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-[11px] font-mono text-slate-400">
+                          <span className="text-sky-300 uppercase">{work.source}</span>
+                          {work.publishedDate && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>{work.publishedDate}</span>
+                            </>
+                          )}
+                          {typeof work.citationCount === 'number' && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="tabular-nums">{work.citationCount} citations</span>
+                            </>
+                          )}
+                          {work.venue && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>{work.venue}</span>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleItemBookmark({
+                              targetType: 'paper',
+                              targetId: work.id,
+                              title: work.title,
+                              phaseId: researchDomain,
+                            })
+                          }
+                          className={`p-1.5 rounded-lg border cursor-pointer shrink-0 ${
+                            saved
+                              ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                              : 'border-transparent text-slate-400 hover:text-white'
+                          }`}
+                          aria-label={`Bookmark ${work.title}`}
+                        >
+                          <Bookmark className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removePaperRecord(paper.id)}
-                      className="text-slate-500 hover:text-rose-400 shrink-0 cursor-pointer"
-                      aria-label={`Delete ${paper.title}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+
+                      <h3 className="font-display font-semibold text-base text-white leading-snug">
+                        {work.title}
+                      </h3>
+
+                      {work.authors.length > 0 && (
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {work.authors.slice(0, 4).join(', ')}
+                          {work.authors.length > 4 ? ` +${work.authors.length - 4} more` : ''}
+                        </div>
+                      )}
+
+                      <p className="text-xs text-slate-300 leading-relaxed line-clamp-4">
+                        {work.summary || 'Abstract unavailable from upstream record.'}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-[var(--theme-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-3">
+                        <a
+                          href={work.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200"
+                        >
+                          <span>Source</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        {work.pdfUrl && (
+                          <a
+                            href={work.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-emerald-300 hover:text-emerald-200"
+                          >
+                            <span>PDF</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleAnalyzeLivePaper(work)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 font-medium cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Analyze with AI Breakdown</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </div>
-      </aside>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Saved Papers Library */}
+          <aside className="lg:col-span-4 glass-panel rounded-2xl p-4 space-y-4 h-fit">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-display font-bold text-white">
+                  Saved Paper Breakdowns
+                </h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Separates explicit paper facts from AI intuition.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewForm(true)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                New Paper
+              </button>
+            </div>
 
-      {/* Right Workspace: Analyze Form OR Structured Paper Breakdown */}
-      <section className="lg:col-span-8 space-y-5">
+            <div className="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1">
+              {paperAnalyses.length === 0 ? (
+                <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-4 text-xs text-slate-400">
+                  No saved paper analyses yet. Upload a PDF, paste paper text, or pull a paper from Live Research Explorer.
+                </div>
+              ) : (
+                paperAnalyses.map((paper) => {
+                  const selected = !showNewForm && activePaper?.id === paper.id;
+                  return (
+                    <div
+                      key={paper.id}
+                      className={`rounded-xl border p-3 transition-colors ${
+                        selected
+                          ? 'bg-sky-500/15 border-sky-500/40'
+                          : 'bg-slate-900/70 border-slate-800 hover:bg-slate-800/75'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedId(paper.id);
+                            setShowNewForm(false);
+                            setQaHistory([]);
+                          }}
+                          className="text-left flex-1 min-w-0 cursor-pointer"
+                        >
+                          <div className="text-xs font-semibold text-white truncate">{paper.title}</div>
+                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {paper.sourceLabel}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removePaperRecord(paper.id)}
+                          className="text-slate-500 hover:text-rose-400 shrink-0 cursor-pointer"
+                          aria-label={`Delete ${paper.title}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* Right Workspace: Analyze Form OR Structured Paper Breakdown */}
+          <section className="lg:col-span-8 space-y-5">
         {showNewForm || !activePaper ? (
           <form onSubmit={handleAnalyze} className="glass-panel-elevated rounded-2xl p-6 space-y-5">
             <div>
@@ -575,6 +896,8 @@ export const ResearchCenterView: React.FC = () => {
           </>
         )}
       </section>
+    </div>
+      )}
     </div>
   );
 };

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ALL_LESSONS, LESSON_MAP, PHASE_MAP } from '../data/curriculum';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { runRevisionPrompt } from '../services/geminiClient';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
@@ -25,6 +26,7 @@ export const RevisionCenterView: React.FC = () => {
     openTutorWithPrompt,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [queueFilter, setQueueFilter] = useState<'all' | 'due' | 'forgotten'>('all');
   const [activeLessonId, setActiveLessonId] = useState<string>(

@@ -11,17 +11,19 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
       (function () {
         try {
           var theme = localStorage.getItem('ai_academy_theme_id') || 'obsidian-gold';
           var mode = localStorage.getItem('ai_academy_appearance_mode') || 'dark';
+          var effects = localStorage.getItem('ai_academy_visual_effects') || 'balanced';
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
           if (resolved !== 'light' && resolved !== 'dark') resolved = 'dark';
           document.documentElement.setAttribute('data-theme', theme);
           document.documentElement.setAttribute('data-appearance', resolved);
+          document.documentElement.setAttribute('data-visual-effects', effects);
           document.documentElement.classList.toggle('dark', resolved === 'dark');
           document.documentElement.style.colorScheme = resolved;
         } catch (e) {}

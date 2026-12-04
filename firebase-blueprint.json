@@ -116,7 +116,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetType": { "type": "string", "enum": ["lesson", "resource", "project", "note"] },
+        "targetType": { "type": "string", "enum": ["lesson", "resource", "project", "note", "technology", "discovery", "paper"] },
         "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "phaseId": { "type": "string", "maxLength": 64 },
@@ -311,6 +311,41 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "track", "difficulty", "questionsCount", "technicalAccuracyScore", "reasoningScore", "overallScore", "createdAt"]
+    },
+    "FutureTechProgress": {
+      "title": "FutureTechProgress",
+      "description": "Tracks explored technologies, completed micro-lessons, built projects, project steps, and assessment scores inside Future Technologies Hub.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "techId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "explored": { "type": "boolean" },
+        "completedLessonIds": { "type": "array" },
+        "completedProjectIds": { "type": "array" },
+        "completedProjectSteps": { "type": "array" },
+        "bestAssessmentScore": { "type": "number" },
+        "assessmentAttempts": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "techId", "explored", "completedLessonIds", "completedProjectIds", "completedProjectSteps", "bestAssessmentScore", "assessmentAttempts", "updatedAt"]
+    },
+    "CustomLearningPath": {
+      "title": "CustomLearningPath",
+      "description": "User-created multi-domain custom technology learning path with step completion and personal roadmap notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "goal": { "type": "string", "maxLength": 500 },
+        "targetLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Expert", "Research"] },
+        "techIds": { "type": "array" },
+        "completedTechIds": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "goal", "targetLevel", "techIds", "completedTechIds", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -381,6 +416,14 @@
     "/users/{userId}/studyMaterials/{materialId}": {
       "schema": { "$ref": "#/entities/StudyMaterial" },
       "description": "AI-generated and user-edited study guides, revision sheets, question banks, and module packets."
+    },
+    "/users/{userId}/futureTechProgress/{techId}": {
+      "schema": { "$ref": "#/entities/FutureTechProgress" },
+      "description": "Technology Universe & Future Tech exploration, stage lessons, project steps, and assessment scores."
+    },
+    "/users/{userId}/customLearningPaths/{pathId}": {
+      "schema": { "$ref": "#/entities/CustomLearningPath" },
+      "description": "User-created cross-domain custom technology learning paths."
     }
   }
 }

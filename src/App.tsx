@@ -6,6 +6,7 @@
 import React from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AcademyProvider, useAcademy } from './context/AcademyContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthGate } from './components/AuthGate';
 import { SidebarLayout } from './components/SidebarLayout';
@@ -21,6 +22,7 @@ import { NotesView } from './views/NotesView';
 import { ResourcesView } from './views/ResourcesView';
 import { SkillMapView } from './views/SkillMapView';
 import { ResearchCenterView } from './views/ResearchCenterView';
+import { TechUniverseView } from './views/TechUniverseView';
 import { CareerSimulatorView } from './views/CareerSimulatorView';
 import { SettingsView } from './views/SettingsView';
 
@@ -59,6 +61,9 @@ const AcademyShell: React.FC = () => {
         return <CodingLabView />;
       case 'projects':
         return <ProjectsView />;
+      case 'tech-universe':
+      case 'future-tech':
+        return <TechUniverseView />;
       case 'revision':
         return <RevisionCenterView />;
       case 'notes':
@@ -86,9 +91,12 @@ export default function App() {
     <ThemeProvider>
       <ErrorBoundary>
         <AcademyProvider>
-          <AcademyShell />
+          <LanguageProvider>
+            <AcademyShell />
+          </LanguageProvider>
         </AcademyProvider>
       </ErrorBoundary>
     </ThemeProvider>
   );
 }
+

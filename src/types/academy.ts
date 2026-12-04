@@ -6,12 +6,14 @@ export type NavSectionId =
   | 'training'
   | 'coding-lab'
   | 'projects'
+  | 'future-tech'
+  | 'tech-universe'
+  | 'research'
+  | 'career'
   | 'revision'
   | 'notes'
   | 'resources'
   | 'skill-map'
-  | 'research'
-  | 'career'
   | 'settings';
 
 export type SkillId =
@@ -265,6 +267,9 @@ export interface LearnerMemory {
   topicAssessments?: string[];
   recentDoubts?: string[];
   recentMistakes?: string[];
+  preferredLanguage?: string;
+  learningLanguageMode?: 'translate' | 'bilingual';
+  autoDetectLanguage?: boolean;
   updatedAt?: unknown;
 }
 
@@ -306,6 +311,7 @@ export interface UserNoteRecord {
   isBookmarked: boolean;
   isPinned?: boolean;
   isFavorite?: boolean;
+  languageCode?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -354,7 +360,11 @@ export type NoteAiActionId =
   | 'fix_errors'
   | 'organize_headings'
   | 'revision_notes'
-  | 'exam_answers';
+  | 'exam_answers'
+  | 'translate_ta'
+  | 'translate_en'
+  | 'convert_bilingual'
+  | 'translate_target';
 
 export type PdfStyleId =
   | 'minimal_academic'
@@ -399,10 +409,19 @@ export interface StudyMaterialRecord {
   updatedAt?: unknown;
 }
 
+export type BookmarkTargetType =
+  | 'lesson'
+  | 'resource'
+  | 'project'
+  | 'note'
+  | 'technology'
+  | 'discovery'
+  | 'paper';
+
 export interface BookmarkRecord {
   id: string;
   userId: string;
-  targetType: 'lesson' | 'resource' | 'project' | 'note';
+  targetType: BookmarkTargetType;
   targetId: string;
   title: string;
   phaseId?: string;
@@ -451,6 +470,8 @@ export interface AIConversationRecord {
   mode: TutorModeId;
   lessonId?: string;
   phaseId?: string;
+  languageCode?: string;
+  learningLanguageMode?: 'translate' | 'bilingual';
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -550,3 +571,435 @@ export interface InterviewSessionRecord {
   summaryFeedback: string;
   createdAt?: unknown;
 }
+
+// ==========================================
+// FUTURE TECHNOLOGIES HUB TYPES
+// ==========================================
+
+export type FutureTechCategoryId =
+  | 'agentic-ai'
+  | 'llm-engineering'
+  | 'rag-vector-db'
+  | 'multimodal-ai'
+  | 'mcp-a2a-protocols'
+  | 'slm-edge-ai'
+  | 'ai-infra-inference'
+  | 'llmops-observability'
+  | 'cv-physical-ai'
+  | 'ai-security-governance'
+  | 'finetuning-synthetic-data'
+  | 'emerging-research';
+
+export type RadarClassification =
+  | 'available_practical'
+  | 'growing_adoption'
+  | 'emerging'
+  | 'experimental_research';
+
+export type PlaygroundType =
+  | 'agent_builder'
+  | 'rag_retrieval'
+  | 'vector_embeddings'
+  | 'prompt_engineering'
+  | 'model_compare'
+  | 'mcp_server'
+  | 'multimodal_vlm'
+  | 'quantization'
+  | 'multi_agent';
+
+export interface FutureTechCategory {
+  id: FutureTechCategoryId;
+  number: number;
+  title: string;
+  subtitle: string;
+  description: string;
+}
+
+export interface FutureTechLesson {
+  id: string;
+  level: 'Beginner' | 'Intermediate' | 'Advanced';
+  title: string;
+  durationMinutes: number;
+  summary: string;
+  keyConcepts: string[];
+  explanationMarkdown: string;
+  practicalExercise: {
+    prompt: string;
+    hint: string;
+    solution: string;
+  };
+}
+
+export interface FutureTechProjectPath {
+  id: string;
+  level: 'Beginner' | 'Intermediate' | 'Advanced';
+  title: string;
+  objective: string;
+  requiredTools: string[];
+  architecture: string;
+  implementationSteps: string[];
+  codeSnippet: string;
+  codeExplanation: string;
+  testingGuide: string;
+  deploymentGuide: string;
+  portfolioDocTemplate: string;
+}
+
+export interface FutureTechQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+}
+
+export interface FutureTechnology {
+  id: string;
+  categoryId: FutureTechCategoryId;
+  title: string;
+  tagline: string;
+  radarClassification: RadarClassification;
+  maturitySummary: string;
+  learningPriority: 'Essential' | 'High' | 'Strategic' | 'Exploratory';
+  lastReviewed: string;
+  radarSources: {
+    title: string;
+    publisher: string;
+    publishedOrUpdated: string;
+    url: string;
+  }[];
+  whatItIs: string;
+  whyItMatters: string;
+  howItWorks: string;
+  prerequisites: string[];
+  relatedLessonIds: string[];
+  skillsGained: string[];
+  architectureDiagram: {
+    title: string;
+    caption: string;
+    nodes: { id: string; label: string; role: string; layer: 'input' | 'core' | 'store' | 'output' }[];
+    flowSteps: string[];
+  };
+  terminology: { term: string; definition: string }[];
+  lessons: FutureTechLesson[];
+  codeExamples: {
+    title: string;
+    language: string;
+    code: string;
+    explanation: string;
+  }[];
+  realWorldApplications: string[];
+  industryUseCases: { industry: string; scenario: string; impact: string }[];
+  advantages: string[];
+  limitations: string[];
+  recommendedTools: { name: string; role: string; licenseOrType: string; url: string }[];
+  officialDocs: {
+    title: string;
+    publisher: string;
+    publishedOrUpdated: string;
+    url: string;
+    note: string;
+  }[];
+  youtubeResources: {
+    title: string;
+    channel: string;
+    searchQuery: string;
+    difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+    note: string;
+  }[];
+  freeResources: {
+    title: string;
+    source: string;
+    type: string;
+    url: string;
+    note: string;
+  }[];
+  playground: {
+    type: PlaygroundType;
+    title: string;
+    description: string;
+    limitationNotice?: string;
+    starterPrompt?: string;
+  };
+  projectPaths: FutureTechProjectPath[];
+  assessment: FutureTechQuestion[];
+}
+
+export interface FutureTechProgressRecord {
+  userId: string;
+  techId: string;
+  explored: boolean;
+  completedLessonIds: string[];
+  completedProjectIds: string[];
+  completedProjectSteps: string[];
+  bestAssessmentScore: number;
+  assessmentAttempts: number;
+  notes?: string;
+  updatedAt?: unknown;
+}
+
+// ==========================================
+// TECHNOLOGY UNIVERSE ECOSYSTEM TYPES
+// ==========================================
+
+export type UniverseDomainId =
+  | 'cs-computing'
+  | 'software-engineering'
+  | 'artificial-intelligence'
+  | 'data-engineering'
+  | 'cloud-infrastructure'
+  | 'cybersecurity'
+  | 'networking-connectivity'
+  | 'robotics-automation'
+  | 'semiconductors-hardware'
+  | 'quantum-technologies'
+  | 'blockchain-decentralized'
+  | 'spatial-computing'
+  | 'biotech-bioengineering'
+  | 'healthcare-technologies'
+  | 'space-technologies'
+  | 'energy-technologies'
+  | 'automotive-mobility'
+  | 'manufacturing-industrial'
+  | 'financial-technologies'
+  | 'agriculture-food'
+  | 'climate-environmental'
+  | 'human-computer-interaction'
+  | 'scientific-research'
+  | 'emerging-experimental';
+
+export type TechMaturityLevel =
+  | 'established'
+  | 'production_ready'
+  | 'growing_adoption'
+  | 'emerging'
+  | 'experimental'
+  | 'research_stage';
+
+export type TechImplementationStatus =
+  | 'working_product'
+  | 'research_prototype'
+  | 'theoretical_concept';
+
+export type TechKnowledgeLevel =
+  | 'Beginner'
+  | 'Intermediate'
+  | 'Advanced'
+  | 'Expert'
+  | 'Research';
+
+export type UniverseCurriculumStage =
+  | 'Introduction'
+  | 'Fundamentals'
+  | 'Core concepts'
+  | 'Technical architecture'
+  | 'Practical implementation'
+  | 'Advanced concepts'
+  | 'Real-world applications'
+  | 'Expert topics'
+  | 'Research directions';
+
+export type UniverseLabType =
+  | PlaygroundType
+  | 'sqlite_sql'
+  | 'quantum_circuit'
+  | 'network_subnet'
+  | 'cloud_queue'
+  | 'blockchain_merkle'
+  | 'robotics_kinematics';
+
+export interface UniverseSubcategory {
+  id: string;
+  domainId: UniverseDomainId;
+  title: string;
+  summary: string;
+}
+
+export interface UniverseDomain {
+  id: UniverseDomainId;
+  number: number;
+  title: string;
+  subtitle: string;
+  description: string;
+  subcategories: UniverseSubcategory[];
+}
+
+export interface UniverseCatalogEntry {
+  id: string;
+  title: string;
+  domainId: UniverseDomainId;
+  subcategoryId: string;
+  tagline: string;
+  maturityLevel: TechMaturityLevel;
+  implementationStatus: TechImplementationStatus;
+  highestLevel: TechKnowledgeLevel;
+  skills: string[];
+  prerequisites: string[];
+  relatedTechIds: string[];
+  hasCuratedDetail: boolean;
+  futureTechRefId?: string;
+}
+
+export interface UniverseLearningModule {
+  id: string;
+  stage: UniverseCurriculumStage;
+  level: TechKnowledgeLevel;
+  title: string;
+  durationMinutes: number;
+  summary: string;
+  keyConcepts: string[];
+  explanationMarkdown: string;
+  codeExample?: {
+    language: string;
+    code: string;
+    explanation: string;
+  };
+  exercise: {
+    prompt: string;
+    hint: string;
+    solution: string;
+  };
+  flashcard: {
+    front: string;
+    back: string;
+  };
+}
+
+export interface UniverseProjectItem {
+  id: string;
+  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'Research' | 'Industry';
+  title: string;
+  objective: string;
+  architecture: string;
+  requirements: string[];
+  requiredTools: string[];
+  implementationSteps: string[];
+  codeSnippet: string;
+  codeExplanation: string;
+  testingGuide: string;
+  deploymentGuide: string;
+  portfolioDocTemplate: string;
+}
+
+export interface UniverseTechnology {
+  id: string;
+  domainId: UniverseDomainId;
+  subcategoryId: string;
+  title: string;
+  tagline: string;
+  maturityLevel: TechMaturityLevel;
+  implementationStatus: TechImplementationStatus;
+  maturitySummary: string;
+  lastVerified: string;
+  sources: {
+    title: string;
+    publisher: string;
+    publishedOrUpdated: string;
+    url: string;
+  }[];
+  simpleExplanation: string;
+  technicalDefinition: string;
+  historyAndEvolution: string;
+  howItWorks: string;
+  whyItMatters: string;
+  architectureDiagram: {
+    title: string;
+    caption: string;
+    nodes: { id: string; label: string; role: string; layer: 'input' | 'core' | 'store' | 'output' }[];
+    flowSteps: string[];
+  };
+  importantComponents: { name: string; role: string; detail: string }[];
+  toolsAndFrameworks: { name: string; role: string; licenseOrType: string; url: string }[];
+  prerequisites: string[];
+  relatedTechIds: string[];
+  skillsGained: string[];
+  applications: string[];
+  industryAdoption: { sector: string; scenario: string; impact: string }[];
+  advantages: string[];
+  limitations: string[];
+  officialDocs: {
+    title: string;
+    publisher: string;
+    publishedOrUpdated: string;
+    url: string;
+    note: string;
+  }[];
+  researchPapers: {
+    title: string;
+    authorsOrVenue: string;
+    year: string;
+    url: string;
+    claimVsResultNote: string;
+  }[];
+  youtubeResources: {
+    title: string;
+    channel: string;
+    searchQuery: string;
+    difficulty: TechKnowledgeLevel;
+    note: string;
+  }[];
+  freeResources: {
+    title: string;
+    source: string;
+    type: string;
+    url: string;
+    note: string;
+  }[];
+  careerOpportunities: { role: string; focus: string; demandNote: string }[];
+  learningStages: UniverseLearningModule[];
+  lab: {
+    type: UniverseLabType;
+    title: string;
+    description: string;
+    executionKind: 'real_execution' | 'mathematical_simulation' | 'live_ai';
+    limitationNotice?: string;
+    starterPrompt?: string;
+  };
+  projects: UniverseProjectItem[];
+  assessment: FutureTechQuestion[];
+  sourceOrigin?: 'curated' | 'ai_hydrated';
+  uncertaintyNotice?: string;
+}
+
+export interface DiscoveryItem {
+  id: string;
+  title: string;
+  source: 'github' | 'arxiv' | 'openalex';
+  domainHint: string;
+  summary: string;
+  publishedOrUpdated: string;
+  url: string;
+  authorsOrOwner: string;
+  metricLabel?: string;
+  tags: string[];
+}
+
+export interface ResearchWorkItem {
+  id: string;
+  title: string;
+  source: 'arxiv' | 'openalex';
+  authors: string[];
+  publishedDate: string;
+  summary: string;
+  url: string;
+  pdfUrl?: string;
+  categories: string[];
+  citationCount?: number;
+  venue?: string;
+}
+
+export interface CustomLearningPathRecord {
+  id: string;
+  userId: string;
+  title: string;
+  goal: string;
+  targetLevel: TechKnowledgeLevel;
+  techIds: string[];
+  completedTechIds: string[];
+  notes?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+

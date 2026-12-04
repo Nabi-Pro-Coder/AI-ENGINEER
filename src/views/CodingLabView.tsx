@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { ALL_CODING_CHALLENGES, ALL_LESSONS, CURRICULUM_PHASES, LESSON_MAP, PHASE_MAP } from '../data/curriculum';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
+import { BilingualLearningBar } from '../components/BilingualLearningBar';
 import {
   analyzeDebugSession,
   CodeReviewResponse,
@@ -45,6 +47,7 @@ export const CodingLabView: React.FC = () => {
     openLesson,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<LabTab>('sandbox');
   const [phaseFilter, setPhaseFilter] = useState<string>('all');
@@ -56,6 +59,12 @@ export const CodingLabView: React.FC = () => {
       ALL_CODING_CHALLENGES[0],
     [selectedChallengeId]
   );
+
+  const [translatedChallenge, setTranslatedChallenge] = useState<{
+    data: { prompt: string; expectedBehavior: string };
+    mode: 'translate' | 'bilingual';
+    fromCache: boolean;
+  } | null>(null);
 
   const savedAttempt = practiceAttempts[challenge.id];
   const [code, setCode] = useState<string>(savedAttempt?.code || challenge.starterCode);
@@ -93,7 +102,24 @@ export const CodingLabView: React.FC = () => {
     setAnalysisError(null);
     setExecResult(null);
     setShowHints(false);
+    setTranslatedChallenge(null);
   }, [challenge.id, challenge.starterCode, practiceAttempts]);
+
+  const sourceChallengePayload = useMemo(
+    () => ({
+      prompt: challenge.prompt,
+      expectedBehavior: challenge.expectedBehavior,
+    }),
+    [challenge.prompt, challenge.expectedBehavior]
+  );
+
+  const displayedPrompt = translatedChallenge
+    ? translatedChallenge.data.prompt
+    : challenge.prompt;
+
+  const displayedExpectedBehavior = translatedChallenge
+    ? translatedChallenge.data.expectedBehavior
+    : challenge.expectedBehavior;
 
   const filteredChallenges = useMemo(
     () =>
@@ -264,40 +290,40 @@ export const CodingLabView: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Top Workspace Switcher */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel-elevated rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('sandbox')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'sandbox'
-                ? 'bg-sky-500 text-slate-950'
-                : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
+                ? 'theme-btn-primary'
+                : 'glass-subpanel text-slate-300 hover:text-white'
             }`}
           >
             <Terminal className="w-4 h-4" />
-            Code Sandbox &amp; Challenges
+            {t('codingLab.tabSandbox')}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('debugger')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'debugger'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
+                ? 'bg-amber-500 text-slate-950 shadow-md'
+                : 'glass-subpanel text-slate-300 hover:text-white'
             }`}
           >
             <Bug className="w-4 h-4" />
-            AI Debugging Lab
+            {t('codingLab.tabDebugger')}
           </button>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400">Runtime:</span>
+          <span className="text-slate-400">{t('codingLab.runtimeLabel')}:</span>
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value as SandboxLanguage)}
-            className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white"
+            className="rounded-xl glass-input px-3 py-1.5 text-xs"
           >
             <option value="python">Python 3 (Pyodide WebAssembly)</option>
             <option value="javascript">JavaScript (Worker Sandbox)</option>
@@ -311,15 +337,15 @@ export const CodingLabView: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left Challenge Selector & Problem Spec */}
           <aside className="lg:col-span-4 space-y-4">
-            <div className="glass-panel rounded-2xl p-4 space-y-3">
+            <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-display font-semibold text-white">
-                  Coding Challenges ({filteredChallenges.length})
+                  {t('codingLab.challengesTitle')} ({filteredChallenges.length})
                 </h2>
                 <select
                   value={phaseFilter}
                   onChange={(e) => setPhaseFilter(e.target.value)}
-                  className="rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-slate-300"
+                  className="rounded-lg glass-input px-2.5 py-1 text-xs text-slate-300"
                 >
                   <option value="all">All Phases</option>
                   {CURRICULUM_PHASES.map((p) => (
@@ -339,11 +365,19 @@ export const CodingLabView: React.FC = () => {
                       key={c.id}
                       type="button"
                       onClick={() => openCodingChallenge(c.id)}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-left transition-all cursor-pointer border ${
                         isSelected
-                          ? 'bg-sky-500/15 border border-sky-500/35 text-white'
-                          : 'bg-slate-900/60 border border-transparent text-slate-300 hover:bg-slate-800/70'
+                          ? 'glass-card-interactive text-white font-medium'
+                          : 'glass-subpanel text-slate-300 border-transparent'
                       }`}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: 'color-mix(in srgb, var(--theme-accent) 16%, transparent)',
+                              borderColor: 'color-mix(in srgb, var(--theme-accent) 42%, transparent)',
+                            }
+                          : undefined
+                      }
                     >
                       <span className="truncate font-medium">{c.title}</span>
                       {att?.status === 'solved' ? (
@@ -359,20 +393,34 @@ export const CodingLabView: React.FC = () => {
               </div>
             </div>
 
-            <div className="glass-panel rounded-2xl p-5 space-y-4">
+            <div className="glass-panel rounded-3xl p-5 space-y-4">
+              <BilingualLearningBar
+                compact
+                cacheId={`challenge-${challenge.id}`}
+                domainHint={`AI Coding Challenge: ${challenge.title}`}
+                sourcePayload={sourceChallengePayload}
+                isTranslated={Boolean(translatedChallenge)}
+                translatedMode={translatedChallenge?.mode || null}
+                fromCache={Boolean(translatedChallenge?.fromCache)}
+                onTranslated={(result, mode, fromCache) =>
+                  setTranslatedChallenge({ data: result, mode, fromCache })
+                }
+                onShowOriginal={() => setTranslatedChallenge(null)}
+              />
+
               <div className="space-y-1">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
                   {PHASE_MAP[challenge.phaseId]?.title} · {challenge.difficulty}
                 </div>
                 <h1 className="text-lg font-display font-bold text-white">{challenge.title}</h1>
-                <p className="text-xs text-slate-300 leading-relaxed pt-1">{challenge.prompt}</p>
+                <p className="text-xs text-slate-300 leading-relaxed pt-1">{displayedPrompt}</p>
               </div>
 
-              <div className="rounded-xl bg-slate-900/70 border border-slate-800/80 p-3.5 space-y-1">
+              <div className="rounded-2xl glass-subpanel p-3.5 space-y-1">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
                   Expected Behavior
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{challenge.expectedBehavior}</p>
+                <p className="text-xs text-slate-300 leading-relaxed">{displayedExpectedBehavior}</p>
               </div>
 
               <div className="space-y-2">
@@ -382,7 +430,7 @@ export const CodingLabView: React.FC = () => {
                 {challenge.testCases.map((tc, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl bg-slate-950/75 border border-slate-800 p-2.5 font-mono text-[11px] space-y-1"
+                    className="rounded-xl glass-subpanel p-2.5 font-mono text-[11px] space-y-1"
                   >
                     <div className="text-slate-400">Input: {tc.input}</div>
                     <div className="text-emerald-300">Expected: {tc.expected}</div>
@@ -532,7 +580,7 @@ export const CodingLabView: React.FC = () => {
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    {executing ? 'Running Sandbox...' : 'Run Code (Live Sandbox)'}
+                    {executing ? t('codingLab.executing') : t('codingLab.runInSandbox')}
                   </button>
 
                   <button
@@ -542,7 +590,7 @@ export const CodingLabView: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs font-medium text-sky-200 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    {analyzing && analysisAction === 'review' ? 'Reviewing...' : 'AI Code Review'}
+                    {analyzing && analysisAction === 'review' ? t('common.processing') : t('codingLab.aiReview')}
                   </button>
 
                   <button
@@ -551,7 +599,7 @@ export const CodingLabView: React.FC = () => {
                     onClick={() => handleRunAiAnalysis('explain')}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {analyzing && analysisAction === 'explain' ? 'Explaining...' : 'Explain Code'}
+                    {analyzing && analysisAction === 'explain' ? t('common.processing') : t('codingLab.aiExplain')}
                   </button>
 
                   <button
@@ -682,7 +730,7 @@ export const CodingLabView: React.FC = () => {
       {activeTab === 'debugger' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-4">
-            <div className="glass-panel-elevated rounded-2xl p-5 space-y-4">
+            <div className="glass-panel-elevated rounded-3xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-display font-semibold text-white flex items-center gap-2">
@@ -706,10 +754,10 @@ export const CodingLabView: React.FC = () => {
                       key={m.id}
                       type="button"
                       onClick={() => setDebugMode(m.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-all ${
                         debugMode === m.id
-                          ? 'bg-amber-500/20 border-amber-500/40 text-amber-200'
-                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                          ? 'glass-card-interactive bg-amber-500/20 border border-amber-500/40 text-amber-200'
+                          : 'glass-subpanel text-slate-400 hover:text-white'
                       }`}
                     >
                       {m.label}
@@ -756,7 +804,7 @@ export const CodingLabView: React.FC = () => {
                   value={debugErrorMsg}
                   onChange={(e) => setDebugErrorMsg(e.target.value)}
                   placeholder="Paste traceback or describe unexpected behavior..."
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 font-mono text-xs text-rose-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  className="w-full rounded-xl glass-input p-3 font-mono text-xs text-rose-200 placeholder-slate-500"
                 />
               </div>
 
@@ -766,7 +814,7 @@ export const CodingLabView: React.FC = () => {
                   type="text"
                   value={debugQuestion}
                   onChange={(e) => setDebugQuestion(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                  className="w-full rounded-xl glass-input px-3.5 py-2 text-xs text-white"
                 />
               </div>
 
@@ -790,7 +838,7 @@ export const CodingLabView: React.FC = () => {
 
           <div className="lg:col-span-5 space-y-4">
             {debugResult ? (
-              <div className="glass-panel rounded-2xl p-5 space-y-4">
+              <div className="glass-panel rounded-3xl p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <span className="text-sm font-display font-semibold text-white">
                     Diagnosis: {debugResult.errorType}

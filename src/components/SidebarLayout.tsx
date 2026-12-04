@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   Network,
+  Orbit,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -44,6 +45,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   { id: 'training', label: 'Training Center', icon: GraduationCap },
   { id: 'coding-lab', label: 'Coding Lab', icon: Code2 },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
+  { id: 'tech-universe', label: 'Technology Universe', icon: Orbit },
   { id: 'research', label: 'Research Center', icon: FileSearch2 },
   { id: 'career', label: 'Career Simulator', icon: Briefcase },
   { id: 'revision', label: 'Revision Center', icon: RotateCcw },
@@ -70,7 +72,8 @@ export const SidebarLayout: React.FC<{ children: React.ReactNode }> = ({ childre
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const currentPhase = PHASE_MAP[learnerMemory?.currentPhaseId || 'phase-1'];
-  const activeLabel = NAV_ITEMS.find((n) => n.id === activeNav)?.label || 'Dashboard';
+  const normalizedNav = activeNav === 'future-tech' ? 'tech-universe' : activeNav;
+  const activeLabel = NAV_ITEMS.find((n) => n.id === normalizedNav)?.label || 'Dashboard';
 
   const handleSelectNav = (id: NavSectionId) => {
     setActiveNav(id);
@@ -137,7 +140,7 @@ export const SidebarLayout: React.FC<{ children: React.ReactNode }> = ({ childre
         <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = activeNav === item.id;
+            const isActive = normalizedNav === item.id;
             const badgeCount =
               item.id === 'revision' && derivedStats.dueRevisions.length > 0
                 ? derivedStats.dueRevisions.length
@@ -184,9 +187,9 @@ export const SidebarLayout: React.FC<{ children: React.ReactNode }> = ({ childre
           })}
         </nav>
 
-        <div className="p-3 border-t border-[var(--theme-glass-border)] space-y-2.5 bg-black/10">
+        <div className="p-3 border-t border-[var(--theme-glass-border)] space-y-2.5">
           {!collapsed && (
-            <div className="px-2.5 py-2.5 rounded-xl glass-panel space-y-2">
+            <div className="px-2.5 py-2.5 rounded-xl glass-subpanel space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-400">
                 <span>Curriculum</span>
                 <span className="font-mono text-sky-400 tabular-nums">
@@ -255,7 +258,7 @@ export const SidebarLayout: React.FC<{ children: React.ReactNode }> = ({ childre
             <nav className="flex-1 overflow-y-auto space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeNav === item.id;
+                const isActive = normalizedNav === item.id;
                 return (
                   <button
                     key={item.id}
@@ -293,27 +296,18 @@ export const SidebarLayout: React.FC<{ children: React.ReactNode }> = ({ childre
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                className="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors cursor-pointer"
                 aria-label="Open navigation menu"
               >
                 <Menu className="w-5 h-5" />
               </button>
               <div className="min-w-0">
-                <div className="text-sm font-display font-semibold text-white truncate flex items-center gap-2">
-                  <span>{activeLabel}</span>
-                  <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono border"
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--theme-accent) 15%, transparent)',
-                      borderColor: 'color-mix(in srgb, var(--theme-accent) 30%, transparent)',
-                      color: 'var(--theme-accent)',
-                    }}
-                  >
-                    Phase {currentPhase?.number || 1}
-                  </span>
+                <div className="text-sm font-display font-semibold text-white truncate">
+                  {activeLabel}
                 </div>
-                <div className="hidden sm:block text-xs text-slate-400 truncate">
-                  {currentPhase?.title || 'Python Programming'} ·{' '}
-                  <span className="font-mono text-slate-300">{derivedStats.completedLessonsCount}/{derivedStats.totalLessons}</span> lessons completed
+                <div className="hidden sm:block text-xs text-slate-400 truncate tabular-nums">
+                  Phase {currentPhase?.number || 1}: {currentPhase?.title || 'Python Programming'} ·{' '}
+                  {derivedStats.completedLessonsCount}/{derivedStats.totalLessons} lessons completed
                 </div>
               </div>
             </div>
@@ -322,14 +316,11 @@ export const SidebarLayout: React.FC<{ children: React.ReactNode }> = ({ childre
               <button
                 type="button"
                 onClick={() => setGlobalSearchOpen(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-white/10 hover:border-white/20 text-xs text-slate-300 hover:text-white transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
-                style={{
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08)',
-                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl glass-subpanel text-xs text-slate-300 hover:text-white transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" style={{ color: 'var(--theme-accent)' }} />
                 <span className="hidden sm:inline">Search Academy</span>
-                <span className="hidden md:inline font-mono text-[10px] text-slate-400 ml-1 px-1.5 py-0.5 rounded bg-black/40 border border-white/10">
+                <span className="hidden md:inline font-mono text-[10px] text-slate-400 ml-1">
                   ⌘K
                 </span>
               </button>

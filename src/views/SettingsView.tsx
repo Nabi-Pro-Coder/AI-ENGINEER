@@ -11,8 +11,10 @@ import {
   X,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ExplanationStyle, LearningLevel } from '../types/academy';
 import { ThemeSettingsPanel } from '../components/ThemeSettingsPanel';
+import { LanguageSettingsPanel } from '../components/LanguageSettingsPanel';
 
 type MemoryListField =
   | 'weakTopics'
@@ -76,6 +78,7 @@ export const SettingsView: React.FC = () => {
     clearTutorHistory,
     resetProgress,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [preferredName, setPreferredName] = useState(learnerMemory?.preferredName || 'Student');
   const [learningLevel, setLearningLevel] = useState<LearningLevel>(
@@ -175,111 +178,108 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <div className="glass-panel-elevated rounded-2xl p-6">
+      <div className="glass-panel-elevated rounded-3xl p-6">
         <h1 className="text-xl font-display font-bold text-white flex items-center gap-2">
           <SettingsIcon className="w-5 h-5 text-sky-400" />
-          Appearance, Memory Center &amp; Academy Settings
+          {t('settings.pageTitle')}
         </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Customize your visual theme and appearance mode, and view, add, edit, or delete
-          everything your AI Tutor remembers about your learning.
-        </p>
+        <p className="text-sm text-slate-400 mt-1">{t('settings.pageSubtitle')}</p>
       </div>
+
+      {/* Multilingual & Bilingual Learning System */}
+      <LanguageSettingsPanel />
 
       {/* Appearance & Multi-Theme Studio */}
       <ThemeSettingsPanel />
 
       {/* Learner Profile Form */}
-      <form onSubmit={handleSaveProfile} className="glass-panel rounded-2xl p-6 space-y-5">
+      <form onSubmit={handleSaveProfile} className="glass-panel rounded-3xl p-6 space-y-5">
         <h2 className="text-base font-display font-semibold text-white">
-          Student Profile & Teaching Style
+          {t('settings.profileTitle')}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="text-xs text-slate-400">Preferred Name</label>
+            <label className="text-xs text-slate-400">{t('settings.preferredName')}</label>
             <input
               type="text"
               value={preferredName}
               onChange={(e) => setPreferredName(e.target.value)}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-slate-400">Daily Study Target (Minutes)</label>
+            <label className="text-xs text-slate-400">{t('settings.dailyTarget')}</label>
             <input
               type="number"
               min={5}
               max={480}
               value={dailyTarget}
               onChange={(e) => setDailyTarget(Number(e.target.value))}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white tabular-nums"
+              className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white tabular-nums"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-slate-400">Current Knowledge Level</label>
+            <label className="text-xs text-slate-400">{t('settings.knowledgeLevel')}</label>
             <select
               value={learningLevel}
               onChange={(e) => setLearningLevel(e.target.value as LearningLevel)}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white"
             >
-              <option value="absolute_beginner">Absolute Beginner</option>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
+              <option value="absolute_beginner">{t('settings.levelAbsoluteBeginner')}</option>
+              <option value="beginner">{t('settings.levelBeginner')}</option>
+              <option value="intermediate">{t('settings.levelIntermediate')}</option>
+              <option value="advanced">{t('settings.levelAdvanced')}</option>
             </select>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-slate-400">Preferred Tutor Explanation Style</label>
+            <label className="text-xs text-slate-400">{t('settings.explanationStyle')}</label>
             <select
               value={explanationStyle}
               onChange={(e) => setExplanationStyle(e.target.value as ExplanationStyle)}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+              className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white"
             >
-              <option value="simple_analogies">Simple & Analogy-First</option>
-              <option value="balanced">Balanced (Intuition + Engineering)</option>
-              <option value="technical_first">Technical & Formal First</option>
-              <option value="code_heavy">Code-Heavy Examples</option>
+              <option value="simple_analogies">{t('settings.styleAnalogies')}</option>
+              <option value="balanced">{t('settings.styleBalanced')}</option>
+              <option value="technical_first">{t('settings.styleTechnical')}</option>
+              <option value="code_heavy">{t('settings.styleCodeHeavy')}</option>
             </select>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs text-slate-400">Learning Goal</label>
+          <label className="text-xs text-slate-400">{t('settings.learningGoal')}</label>
           <textarea
             rows={2}
             value={currentGoal}
             onChange={(e) => setCurrentGoal(e.target.value)}
-            className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-sm text-white"
+            className="w-full rounded-xl glass-input p-3.5 text-sm text-white"
           />
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm whitespace-nowrap shrink-0 cursor-pointer"
+          className="theme-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
-          {saving ? 'Saving...' : 'Save Preferences'}
+          {saving ? t('common.saving') : t('settings.savePreferences')}
         </button>
       </form>
 
       {/* Memory Center CRUD Workspace */}
-      <div className="glass-panel rounded-2xl p-6 space-y-6">
+      <div className="glass-panel rounded-3xl p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BrainCircuit className="w-5 h-5 text-violet-400" />
             <div>
               <h2 className="text-base font-display font-semibold text-white">
-                Memory Center (Retrieved Before Every AI Answer)
+                {t('settings.memoryCenterTitle')}
               </h2>
-              <p className="text-xs text-slate-400">
-                Add, edit, or delete structured memories. The AI never invents memories outside this
-                record.
-              </p>
+              <p className="text-xs text-slate-400">{t('settings.memoryCenterDesc')}</p>
             </div>
           </div>
         </div>
@@ -290,7 +290,7 @@ export const SettingsView: React.FC = () => {
             return (
               <div
                 key={bucket.field}
-                className="rounded-xl bg-slate-900/60 border border-slate-800 p-4 space-y-3"
+                className="rounded-2xl glass-subpanel p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-white">{bucket.label}</span>
@@ -313,15 +313,15 @@ export const SettingsView: React.FC = () => {
                       }
                     }}
                     placeholder={bucket.placeholder}
-                    className="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+                    className="flex-1 rounded-lg glass-input px-3 py-1.5 text-xs text-white placeholder-slate-500"
                   />
                   <button
                     type="button"
                     onClick={() => handleAddMemoryItem(bucket.field)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-sky-300 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subpanel text-xs text-sky-300 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Add
+                    {t('common.add')}
                   </button>
                 </div>
 
@@ -408,13 +408,13 @@ export const SettingsView: React.FC = () => {
             [
               {
                 field: 'recentDoubts' as const,
-                title: 'Recent Doubts Logged by Tutor',
-                empty: 'No recent doubts stored.',
+                title: t('settings.recentDoubtsTitle'),
+                empty: t('settings.noRecentDoubts'),
               },
               {
                 field: 'recentMistakes' as const,
-                title: 'Previous Mistakes & Misconceptions',
-                empty: 'No recent mistakes logged.',
+                title: t('settings.recentMistakesTitle'),
+                empty: t('settings.noRecentMistakes'),
               },
             ] as const
           ).map((log) => {
@@ -431,7 +431,7 @@ export const SettingsView: React.FC = () => {
                       onClick={() => handleClearBucket(log.field)}
                       className="text-[11px] text-rose-300 hover:text-rose-200 cursor-pointer"
                     >
-                      Clear all
+                      {t('common.clearAll')}
                     </button>
                   )}
                 </div>
@@ -440,7 +440,7 @@ export const SettingsView: React.FC = () => {
                     {entries.map((d, i) => (
                       <li
                         key={i}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/70 border border-slate-800 px-3 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-lg glass-subpanel px-3 py-1.5"
                       >
                         <span className="truncate">{d}</span>
                         <button
@@ -464,19 +464,19 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* Data Reset Controls */}
-      <div className="glass-panel rounded-2xl p-6 space-y-4 border border-rose-500/20">
+      <div className="glass-panel rounded-3xl p-6 space-y-4 border border-rose-500/20">
         <h2 className="text-base font-display font-semibold text-white flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 text-rose-400" />
-          History & Progress Management
+          {t('settings.dangerTitle')}
         </h2>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setConfirmAction('history')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass-subpanel text-xs font-medium text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Clear AI Tutor Chat History
+            {t('settings.clearHistoryBtn')}
           </button>
 
           <button
@@ -485,7 +485,7 @@ export const SettingsView: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-semibold text-rose-200 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Reset All Curriculum Progress
+            {t('settings.resetProgressBtn')}
           </button>
         </div>
       </div>
@@ -493,38 +493,38 @@ export const SettingsView: React.FC = () => {
       {/* Confirmation Modal */}
       {confirmAction && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setConfirmAction(null)}
         >
           <div
-            className="max-w-md w-full glass-panel-elevated rounded-2xl p-6 space-y-4 border border-slate-700"
+            className="max-w-md w-full glass-panel-elevated rounded-3xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-base font-display font-bold text-white">
               {confirmAction === 'history'
-                ? 'Clear AI Tutor History?'
-                : 'Reset All Learning Progress?'}
+                ? t('settings.confirmHistoryTitle')
+                : t('settings.confirmResetTitle')}
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
               {confirmAction === 'history'
-                ? 'This deletes all saved AI Tutor conversation threads and recent doubt summaries. Your personal Notes and Lesson Progress remain intact.'
-                : 'This resets lesson completions, quiz attempts, coding solutions, project steps, and your spaced-repetition queue back to zero.'}
+                ? t('settings.confirmHistoryDesc')
+                : t('settings.confirmResetDesc')}
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer"
+                className="px-4 py-2 rounded-xl glass-subpanel text-xs text-slate-300 cursor-pointer"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
                 disabled={confirmBusy}
                 onClick={handleConfirmDanger}
-                className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 text-white font-semibold text-xs cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 text-[#FFFFFF] font-semibold text-xs cursor-pointer"
               >
-                {confirmBusy ? 'Processing...' : 'Confirm'}
+                {confirmBusy ? t('common.processing') : t('common.confirm')}
               </button>
             </div>
           </div>

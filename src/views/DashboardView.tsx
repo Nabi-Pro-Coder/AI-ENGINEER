@@ -1,19 +1,12 @@
 import React from 'react';
 import {
   ArrowRight,
-  Award,
-  BookOpen,
   Briefcase,
   Calendar,
-  CheckCircle2,
-  Circle,
-  Clock,
-  Code2,
   Flame,
   GraduationCap,
-  MessageSquare,
+  Orbit,
   Play,
-  RotateCcw,
   Sparkles,
   Target,
   TrendingUp,
@@ -21,61 +14,41 @@ import {
 } from 'lucide-react';
 import { CURRICULUM_PHASES, LESSON_MAP, PHASE_MAP } from '../data/curriculum';
 import { useAcademy } from '../context/AcademyContext';
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
-function getFormattedDate(): string {
-  const d = new Date();
-  return d.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+import { useLanguage } from '../context/LanguageContext';
 
 /**
- * Circular SVG Progress Ring matching Reference 1 (image_5b60c764.png)
+ * Circular SVG Progress Ring matching Reference 1
  */
 const CircularProgressRing: React.FC<{
   percent: number;
   size?: number;
   strokeWidth?: number;
-}> = ({ percent, size = 132, strokeWidth = 11 }) => {
+}> = ({ percent, size = 138, strokeWidth = 11 }) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (Math.min(100, Math.max(0, percent)) / 100) * circumference;
+  const strokeDashoffset =
+    circumference - (Math.min(100, Math.max(0, percent)) / 100) * circumference;
 
   return (
-    <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
-      <svg
-        className="w-full h-full -rotate-90 transform"
-        viewBox={`0 0 ${size} ${size}`}
-      >
+    <div
+      className="relative flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <svg className="w-full h-full -rotate-90 transform" viewBox={`0 0 ${size} ${size}`}>
         <defs>
           <linearGradient id="liquidRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="var(--theme-accent)" />
             <stop offset="100%" stopColor="var(--theme-secondary)" />
           </linearGradient>
-          <filter id="liquidGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4" result="glow" />
-            <feComposite in="SourceGraphic" in2="glow" operator="over" />
-          </filter>
         </defs>
-        {/* Track circle */}
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255, 255, 255, 0.08)"
+          stroke="var(--theme-border)"
           strokeWidth={strokeWidth}
         />
-        {/* Active progress arc */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -88,11 +61,10 @@ const CircularProgressRing: React.FC<{
           strokeLinecap="round"
           className="transition-all duration-700 ease-out"
           style={{
-            filter: 'drop-shadow(0 0 6px color-mix(in srgb, var(--theme-accent) 60%, transparent))',
+            filter: 'drop-shadow(0 0 6px color-mix(in srgb, var(--theme-accent) 55%, transparent))',
           }}
         />
       </svg>
-      {/* Centered Percentage Display */}
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="font-display font-bold text-2xl text-white tabular-nums tracking-tight">
           {percent}%
@@ -109,10 +81,12 @@ export const DashboardView: React.FC = () => {
   const {
     learnerMemory,
     derivedStats,
+    universeStats,
     openLesson,
     setActiveNav,
     openTutorWithPrompt,
   } = useAcademy();
+  const { t, formatDate } = useLanguage();
 
   const name = learnerMemory?.preferredName || 'Engineer';
   const currentPhase = PHASE_MAP[learnerMemory?.currentPhaseId || 'phase-1'] || CURRICULUM_PHASES[0];
@@ -121,24 +95,20 @@ export const DashboardView: React.FC = () => {
     derivedStats.recommendedNextLesson;
 
   const studyTarget = learnerMemory?.dailyStudyTargetMinutes || 45;
-  const targetPct = Math.min(100, Math.round((derivedStats.todayMinutes / studyTarget) * 100));
   const maxWeeklyMinutes = Math.max(
     studyTarget,
     ...derivedStats.weeklyActivity.map((d) => d.minutesStudied),
     30
   );
 
-  const unlockedAchievements = derivedStats.achievements.filter((a) => a.unlocked);
-
-  // Generate today's schedule items tailored to user progress
   const scheduleItems = [
     {
       id: 'sch-1',
       time: '09:00',
       title: currentLesson.title,
       subtitle: `Phase ${currentPhase.number} · Core Engineering`,
-      type: 'lesson',
       status: 'In Progress',
+      active: true,
       action: () => openLesson(currentLesson.id, 'learn'),
     },
     {
@@ -146,8 +116,8 @@ export const DashboardView: React.FC = () => {
       time: '11:30',
       title: 'Coding Exercise & Implementation Lab',
       subtitle: 'Hands-on practice & unit test verification',
-      type: 'code',
       status: 'Next',
+      active: false,
       action: () => setActiveNav('coding-lab'),
     },
     {
@@ -155,8 +125,8 @@ export const DashboardView: React.FC = () => {
       time: '14:00',
       title: 'Active Spaced Repetition Queue',
       subtitle: `${derivedStats.dueRevisions.length} concept cards scheduled for recall`,
-      type: 'revision',
       status: derivedStats.dueRevisions.length > 0 ? 'Due Now' : 'Scheduled',
+      active: derivedStats.dueRevisions.length > 0,
       action: () => setActiveNav('revision'),
     },
     {
@@ -164,8 +134,8 @@ export const DashboardView: React.FC = () => {
       time: '16:30',
       title: 'AI Tutor Readiness & Socratic Drill',
       subtitle: 'Knowledge check & interview question simulation',
-      type: 'tutor',
       status: 'Daily Drill',
+      active: false,
       action: () =>
         openTutorWithPrompt(
           `Give me an interactive Socratic readiness check on ${currentLesson.title}.`,
@@ -175,62 +145,51 @@ export const DashboardView: React.FC = () => {
     },
   ];
 
+  const todayFormatted = formatDate(new Date(), {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+
   return (
     <div className="space-y-6">
-      {/* 1. HERO BENTO SECTION WITH CIRCULAR PROGRESS RING (Matching Reference 1) */}
+      {/* 1. HERO BENTO SECTION WITH CIRCULAR PROGRESS RING */}
       <section className="glass-panel-elevated rounded-3xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative overflow-hidden">
-        {/* Ambient subtle glow blob */}
         <div
-          className="absolute -top-24 -left-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-35"
-          style={{
-            backgroundColor: 'var(--theme-accent)',
-          }}
+          className="absolute -top-24 -left-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-25"
+          style={{ backgroundColor: 'var(--theme-accent)' }}
         />
 
         <div className="lg:col-span-8 space-y-3.5 z-10">
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono border"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--theme-accent) 16%, transparent)',
-                borderColor: 'color-mix(in srgb, var(--theme-accent) 35%, transparent)',
-                color: 'var(--theme-accent)',
-              }}
-            >
-              <Calendar className="w-3 h-3 mr-1.5" />
-              {getFormattedDate()}
-            </span>
-            <span className="text-xs font-mono text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+            <span style={{ color: 'var(--theme-accent-fg)' }}>{todayFormatted}</span>
+            <span aria-hidden="true">·</span>
+            <span>
               Phase {currentPhase.number} · {currentPhase.title}
             </span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold text-white tracking-tight">
-            {getGreeting()}, {name}!
+            {t('dashboard.greeting', { name })}
           </h1>
 
           <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
-            You&apos;ve completed{' '}
-            <span className="font-semibold text-white">
+            {t('dashboard.overallProgress')}:{' '}
+            <span className="font-semibold text-white tabular-nums">
               {derivedStats.overallProgressPercent}%
             </span>{' '}
-            of your AI Engineer curriculum. Keep up the disciplined pace to master end-to-end LLM
-            systems and autonomous agent architectures.
+            · {derivedStats.completedLessonsCount}/{derivedStats.totalLessons}{' '}
+            {t('dashboard.lessonsCompleted')}
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => openLesson(currentLesson.id, 'learn')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-lg hover:scale-102"
-              style={{
-                backgroundColor: 'var(--theme-accent)',
-                color: 'var(--theme-accent-contrast)',
-                boxShadow: '0 8px 24px -6px color-mix(in srgb, var(--theme-accent) 50%, transparent)',
-              }}
+              className="theme-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
-              Continue Lesson
+              {t('dashboard.continueLesson')}
             </button>
 
             <button
@@ -242,33 +201,33 @@ export const DashboardView: React.FC = () => {
                   currentLesson.id
                 )
               }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-white/10 hover:border-white/20 text-slate-200 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass-subpanel text-slate-200 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" style={{ color: 'var(--theme-secondary-fg)' }} />
-              Warm up with AI Tutor
+              {t('dashboard.openTutor')}
             </button>
           </div>
         </div>
 
         {/* Circular Progress Cockpit Card */}
         <div className="lg:col-span-4 flex items-center justify-center lg:justify-end z-10">
-          <div className="p-5 rounded-2xl glass-panel flex flex-col items-center justify-center gap-3 w-full sm:w-auto min-w-[220px]">
+          <div className="p-5 rounded-2xl glass-panel flex flex-col items-center justify-center gap-3 w-full sm:w-auto min-w-[224px]">
             <CircularProgressRing percent={derivedStats.overallProgressPercent} size={138} />
             <div className="text-center">
               <div className="text-xs font-mono text-slate-300 tabular-nums">
-                {derivedStats.completedLessonsCount} / {derivedStats.totalLessons} Lessons Verified
+                {derivedStats.completedLessonsCount} / {derivedStats.totalLessons}{' '}
+                {t('dashboard.lessonsCompleted')}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Across 8 curriculum phases
+                {t('dashboard.learningRoadmapTitle')}
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. CORE STATS PILL ROW (Reference 1: Streak, Points/XP, Hours Today, Average Quiz) */}
+      {/* 2. CORE STATS ROW */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Streak Pill */}
         <div className="glass-card-interactive rounded-2xl p-4 sm:p-5 flex items-center gap-3.5">
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border"
@@ -281,7 +240,7 @@ export const DashboardView: React.FC = () => {
             <Flame className="w-5 h-5 fill-current" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs text-slate-400 truncate">Daily Streak</div>
+            <div className="text-xs text-slate-400 truncate">{t('dashboard.streakLabel', { days: derivedStats.effectiveStreakDays })}</div>
             <div className="text-xl sm:text-2xl font-display font-bold text-white tabular-nums">
               {derivedStats.effectiveStreakDays}{' '}
               <span className="text-xs font-normal text-slate-400">days</span>
@@ -289,7 +248,6 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* XP Points Pill */}
         <div className="glass-card-interactive rounded-2xl p-4 sm:p-5 flex items-center gap-3.5">
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border"
@@ -302,7 +260,7 @@ export const DashboardView: React.FC = () => {
             <Zap className="w-5 h-5 fill-current" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs text-slate-400 truncate">Total Points</div>
+            <div className="text-xs text-slate-400 truncate">{t('nav.xpShort', { xp: derivedStats.totalXp })}</div>
             <div className="text-xl sm:text-2xl font-display font-bold text-white tabular-nums">
               {derivedStats.totalXp}{' '}
               <span className="text-xs font-normal text-slate-400">XP</span>
@@ -310,20 +268,19 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Study Target Pill */}
         <div className="glass-card-interactive rounded-2xl p-4 sm:p-5 flex items-center gap-3.5">
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--theme-accent) 18%, transparent)',
               borderColor: 'color-mix(in srgb, var(--theme-accent) 40%, transparent)',
-              color: 'var(--theme-accent)',
+              color: 'var(--theme-accent-fg)',
             }}
           >
             <Target className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs text-slate-400 truncate">Study Today</div>
+            <div className="text-xs text-slate-400 truncate">{t('dashboard.studyMinutes')}</div>
             <div className="text-xl sm:text-2xl font-display font-bold text-white tabular-nums">
               {derivedStats.todayMinutes}
               <span className="text-xs font-normal text-slate-400">/{studyTarget}m</span>
@@ -331,7 +288,6 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Average Quiz / Adaptive Level Pill */}
         <div className="glass-card-interactive rounded-2xl p-4 sm:p-5 flex items-center gap-3.5">
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border"
@@ -344,26 +300,27 @@ export const DashboardView: React.FC = () => {
             <GraduationCap className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs text-slate-400 truncate">Quiz Mastery</div>
+            <div className="text-xs text-slate-400 truncate">{t('dashboard.quizAverage')}</div>
             <div className="text-xl sm:text-2xl font-display font-bold text-white tabular-nums">
-              {derivedStats.averageQuizScore !== null ? `${derivedStats.averageQuizScore}%` : 'Calibrating'}
+              {derivedStats.averageQuizScore !== null
+                ? `${derivedStats.averageQuizScore}%`
+                : '—'}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. ASYMMETRIC BENTO GRID: SCHEDULE TIMELINE (Left) & LAST LESSON + AI ASSISTANT (Right) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Interactive Schedule / Daily Timeline (Matching Reference 1) */}
+      {/* 3. ASYMMETRIC BENTO GRID: SCHEDULE TIMELINE & LAST LESSON + AI ASSISTANT */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <div
-                className="w-8 h-8 rounded-lg border flex items-center justify-center"
+                className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--theme-accent) 15%, transparent)',
                   borderColor: 'color-mix(in srgb, var(--theme-accent) 30%, transparent)',
-                  color: 'var(--theme-accent)',
+                  color: 'var(--theme-accent-fg)',
                 }}
               >
                 <Calendar className="w-4 h-4" />
@@ -374,29 +331,23 @@ export const DashboardView: React.FC = () => {
               </div>
             </div>
 
-            <span className="text-xs font-mono text-slate-400 px-2.5 py-1 rounded-lg bg-black/30 border border-white/5">
-              {getFormattedDate()}
-            </span>
+            <span className="text-xs font-mono text-slate-400">{todayFormatted}</span>
           </div>
 
-          {/* Timeline Items */}
           <div className="space-y-3">
             {scheduleItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={item.action}
-                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/40 hover:bg-slate-800/60 border border-white/5 hover:border-white/15 text-left transition-all group cursor-pointer"
-                style={{
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
-                }}
+                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl glass-subpanel text-left group cursor-pointer"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="font-mono text-xs text-slate-400 bg-black/40 px-2 py-1 rounded-md shrink-0 border border-white/5">
+                  <span className="font-mono text-xs text-slate-400 tabular-nums shrink-0">
                     {item.time}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-white group-hover:text-[var(--theme-accent)] transition-colors truncate">
+                    <div className="text-sm font-medium text-white group-hover:text-[var(--theme-accent-fg)] transition-colors truncate">
                       {item.title}
                     </div>
                     <div className="text-xs text-slate-400 truncate mt-0.5">{item.subtitle}</div>
@@ -405,20 +356,9 @@ export const DashboardView: React.FC = () => {
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className="text-[10px] font-mono px-2 py-0.5 rounded-full border"
+                    className="text-[11px] font-mono"
                     style={{
-                      backgroundColor:
-                        item.status === 'In Progress'
-                          ? 'color-mix(in srgb, var(--theme-accent) 15%, transparent)'
-                          : 'rgba(255, 255, 255, 0.05)',
-                      borderColor:
-                        item.status === 'In Progress'
-                          ? 'color-mix(in srgb, var(--theme-accent) 35%, transparent)'
-                          : 'rgba(255, 255, 255, 0.1)',
-                      color:
-                        item.status === 'In Progress'
-                          ? 'var(--theme-accent)'
-                          : 'var(--theme-text-muted)',
+                      color: item.active ? 'var(--theme-accent-fg)' : 'var(--theme-text-muted)',
                     }}
                   >
                     {item.status}
@@ -429,8 +369,7 @@ export const DashboardView: React.FC = () => {
             ))}
           </div>
 
-          {/* Daily Mission Checklist */}
-          <div className="pt-3 border-t border-white/5">
+          <div className="pt-3 border-t border-[var(--theme-border)]">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span className="font-semibold text-slate-300">Daily Mission Goal</span>
               <span className="font-mono tabular-nums text-sky-400">
@@ -454,22 +393,12 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Column: Last Lesson Card + AI Assistant Card */}
+        {/* Right Column: Last Lesson Card + Glowing AI Assistant Card */}
         <div className="lg:col-span-5 space-y-6 flex flex-col justify-between">
-          {/* Last Lesson / Continue Learning Card (Matching Reference 1) */}
           <div className="glass-card-interactive rounded-3xl p-6 relative overflow-hidden space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                Last Lesson
-              </span>
-              <span
-                className="text-[10px] font-mono px-2 py-0.5 rounded-md border"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--theme-accent) 15%, transparent)',
-                  borderColor: 'color-mix(in srgb, var(--theme-accent) 30%, transparent)',
-                  color: 'var(--theme-accent)',
-                }}
-              >
+            <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+              <span className="uppercase tracking-wider">Last Lesson</span>
+              <span style={{ color: 'var(--theme-accent-fg)' }}>
                 {currentLesson.durationMinutes} min · {currentLesson.difficulty}
               </span>
             </div>
@@ -485,14 +414,14 @@ export const DashboardView: React.FC = () => {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>Progress</span>
+                <span>Phase {currentPhase.number} Progress</span>
                 <span className="font-mono text-white tabular-nums">Active</span>
               </div>
               <div className="h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
                 <div
                   className="h-full rounded-full"
                   style={{
-                    width: '65%',
+                    width: `${Math.max(15, derivedStats.overallProgressPercent)}%`,
                     backgroundColor: 'var(--theme-accent)',
                   }}
                 />
@@ -503,36 +432,24 @@ export const DashboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openLesson(currentLesson.id, 'learn')}
-                className="flex-1 py-2.5 px-4 rounded-xl font-semibold text-xs transition-all text-center cursor-pointer shadow-sm"
-                style={{
-                  backgroundColor: 'var(--theme-accent)',
-                  color: 'var(--theme-accent-contrast)',
-                }}
+                className="theme-btn-primary flex-1 py-2.5 px-4 rounded-xl font-semibold text-xs transition-all text-center cursor-pointer whitespace-nowrap shrink-0"
               >
                 Resume Lesson
               </button>
               <button
                 type="button"
                 onClick={() => openLesson(currentLesson.id, 'quiz')}
-                className="py-2.5 px-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-white/10 text-xs text-slate-300 font-medium transition-colors cursor-pointer"
+                className="py-2.5 px-4 rounded-xl glass-subpanel text-xs text-slate-200 font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Take Quiz
               </button>
             </div>
           </div>
 
-          {/* Dedicated Glowing AI Assistant Card (Matching Reference 1) */}
-          <div
-            className="glass-panel-elevated rounded-3xl p-6 relative overflow-hidden space-y-4"
-            style={{
-              boxShadow:
-                '0 18px 48px -12px rgba(0, 0, 0, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.16)',
-            }}
-          >
+          <div className="glass-panel-elevated rounded-3xl p-6 relative overflow-hidden space-y-4">
             <div className="flex items-center gap-3.5">
-              {/* Liquid Orb Visual */}
               <div className="w-12 h-12 rounded-full glass-orb flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5 text-white/90" />
+                <Sparkles className="w-5 h-5 text-[#FFFFFF]" />
               </div>
               <div>
                 <div className="text-sm font-display font-semibold text-white">
@@ -549,7 +466,6 @@ export const DashboardView: React.FC = () => {
               Ask your personal tutor.
             </p>
 
-            {/* Quick Prompt Chips */}
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
@@ -560,9 +476,9 @@ export const DashboardView: React.FC = () => {
                     currentLesson.id
                   )
                 }
-                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left text-xs text-slate-200 transition-all hover:scale-101 cursor-pointer truncate"
+                className="px-3 py-2 rounded-xl glass-subpanel text-left text-xs text-slate-200 cursor-pointer truncate"
               >
-                💡 Explain simply
+                Explain simply
               </button>
 
               <button
@@ -574,9 +490,9 @@ export const DashboardView: React.FC = () => {
                     currentLesson.id
                   )
                 }
-                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left text-xs text-slate-200 transition-all hover:scale-101 cursor-pointer truncate"
+                className="px-3 py-2 rounded-xl glass-subpanel text-left text-xs text-slate-200 cursor-pointer truncate"
               >
-                🐍 Python code demo
+                Python code demo
               </button>
 
               <button
@@ -588,9 +504,9 @@ export const DashboardView: React.FC = () => {
                     currentLesson.id
                   )
                 }
-                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left text-xs text-slate-200 transition-all hover:scale-101 cursor-pointer truncate"
+                className="px-3 py-2 rounded-xl glass-subpanel text-left text-xs text-slate-200 cursor-pointer truncate"
               >
-                🎯 Interview question
+                Interview question
               </button>
 
               <button
@@ -602,9 +518,9 @@ export const DashboardView: React.FC = () => {
                     currentLesson.id
                   )
                 }
-                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left text-xs text-slate-200 transition-all hover:scale-101 cursor-pointer truncate"
+                className="px-3 py-2 rounded-xl glass-subpanel text-left text-xs text-slate-200 cursor-pointer truncate"
               >
-                📐 Math deep dive
+                Math deep dive
               </button>
             </div>
           </div>
@@ -612,8 +528,7 @@ export const DashboardView: React.FC = () => {
       </section>
 
       {/* 4. WEEKLY ACTIVITY CHART & SKILL SNAPSHOT */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Weekly Activity Chart */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div>
@@ -630,7 +545,7 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
 
-          <div className="h-44 flex items-end justify-between gap-3 pt-4 border-b border-white/10 pb-2">
+          <div className="h-44 flex items-end justify-between gap-3 pt-4 border-b border-[var(--theme-border)] pb-2">
             {derivedStats.weeklyActivity.map((day) => {
               const heightPct = Math.max(
                 day.minutesStudied > 0 ? 12 : 5,
@@ -638,7 +553,10 @@ export const DashboardView: React.FC = () => {
               );
               const metGoal = day.minutesStudied >= studyTarget;
               return (
-                <div key={day.dateKey} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                <div
+                  key={day.dateKey}
+                  className="flex-1 flex flex-col items-center gap-2 h-full justify-end"
+                >
                   <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                     {day.minutesStudied > 0 ? `${day.minutesStudied}m` : '0'}
                   </span>
@@ -646,7 +564,7 @@ export const DashboardView: React.FC = () => {
                     <div
                       className={`w-full rounded-t-lg transition-all duration-300 ${
                         metGoal
-                          ? 'bg-gradient-to-t from-sky-500 to-cyan-300'
+                          ? 'bg-sky-500'
                           : day.minutesStudied > 0
                           ? 'bg-sky-500/60'
                           : 'bg-slate-800/70'
@@ -671,7 +589,6 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Skill Snapshot & Honest Career Readiness */}
         <div className="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-7 space-y-5 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -679,8 +596,8 @@ export const DashboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveNav('skill-map')}
-                className="text-xs font-medium cursor-pointer"
-                style={{ color: 'var(--theme-accent)' }}
+                className="text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+                style={{ color: 'var(--theme-accent-fg)' }}
               >
                 Open Skill Map →
               </button>
@@ -695,7 +612,7 @@ export const DashboardView: React.FC = () => {
                   {derivedStats.masteredSkills.slice(0, 3).map((sk) => (
                     <div
                       key={sk.id}
-                      className="flex items-center justify-between text-xs py-1.5 border-b border-white/5"
+                      className="flex items-center justify-between text-xs py-1.5 border-b border-[var(--theme-border)]"
                     >
                       <span className="text-slate-200">{sk.label}</span>
                       <span className="font-mono text-emerald-400 tabular-nums">
@@ -712,15 +629,14 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
 
-          {/* Honest Career Readiness Card */}
           <button
             type="button"
             onClick={() => setActiveNav('career')}
-            className="w-full p-4 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-white/10 text-left transition-all cursor-pointer space-y-1.5 group"
+            className="w-full p-4 rounded-2xl glass-subpanel text-left transition-all cursor-pointer space-y-1.5 group"
           >
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-white flex items-center gap-1.5 group-hover:text-[var(--theme-accent)] transition-colors">
-                <Briefcase className="w-3.5 h-3.5" style={{ color: 'var(--theme-accent)' }} />
+              <span className="font-semibold text-white flex items-center gap-1.5 group-hover:text-[var(--theme-accent-fg)] transition-colors">
+                <Briefcase className="w-3.5 h-3.5" style={{ color: 'var(--theme-accent-fg)' }} />
                 Career Readiness · {derivedStats.careerReadiness.statusLabel}
               </span>
               <span className="font-mono tabular-nums text-sky-400">
@@ -732,6 +648,32 @@ export const DashboardView: React.FC = () => {
             </p>
           </button>
         </div>
+      </section>
+
+      {/* TECHNOLOGY UNIVERSE BANNER */}
+      <section className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs font-mono text-sky-400 flex items-center gap-1.5 tabular-nums">
+            <Orbit className="w-4 h-4" />
+            <span>
+              Technology Universe · {universeStats.exploredDomainsCount}/{universeStats.totalDomains} domains explored · {universeStats.exploredTechsCount} modules studied · {universeStats.skillsEarned.length} skills earned
+            </span>
+          </div>
+          <h3 className="font-display font-semibold text-base text-white">
+            Explore 24 Technology Domains, 15 Interactive Labs &amp; Live Discovery
+          </h3>
+          <p className="text-xs text-slate-400">
+            Distributed Consensus, AI Agents, Semiconductors, Quantum Error Correction, CRISPR, Space Propulsion, Energy, FinTech &amp; Climate Engineering.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveNav('tech-universe')}
+          className="theme-btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <span>{t('dashboard.openUniverse')}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
       </section>
     </div>
   );

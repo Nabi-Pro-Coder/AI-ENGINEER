@@ -1144,6 +1144,1366 @@ Return:
     }
   });
 
+  app.post('/api/future-tech/assistant', async (req: Request, res: Response) => {
+    try {
+      const techTitle = sanitizeString(req.body?.techTitle, 180);
+      const categoryTitle = sanitizeString(req.body?.categoryTitle, 160);
+      const radarStatus = sanitizeString(req.body?.radarStatus, 80);
+      const whatItIs = sanitizeString(req.body?.whatItIs, 2000);
+      const howItWorks = sanitizeString(req.body?.howItWorks, 2500);
+      const actionMode = sanitizeString(req.body?.actionMode, 40) || 'ask';
+      const userPrompt = sanitizeString(req.body?.userPrompt, 6000);
+      const compareTargetTitle = sanitizeString(req.body?.compareTargetTitle, 180);
+      const codeSnippet = sanitizeString(req.body?.codeSnippet, 8000);
+      const learnerLevel = sanitizeString(req.body?.learnerLevel, 60) || 'intermediate';
+      const userNotes = sanitizeString(req.body?.userNotes, 2000);
+
+      if (!techTitle) {
+        res.status(400).json({ error: 'Technology title is required.' });
+        return;
+      }
+
+      const modeDirectives: Record<string, string> = {
+        ask: 'Answer the student’s specific question clearly, accurately, and practically with concrete engineering intuition.',
+        simplify: 'Explain this technology using crystal-clear beginner analogies and everyday mental models without dropping technical honesty.',
+        compare: `Provide an honest engineering comparison between "${techTitle}" and "${compareTargetTitle || 'traditional Transformer/baseline architectures'}" covering latency, cost, trade-offs, and when to choose each.`,
+        generate_code: 'Provide a clean, minimal, runnable Python or TypeScript example with clear comments explaining every critical line and real library caveats.',
+        debug_exercise: 'Inspect the learner’s exercise prompt/code attempt, pinpoint flaws or edge cases gently, and give an improved working implementation.',
+        project_guidance: 'Break down the practical implementation plan, folder structure, testing checks, and portfolio documentation tips for building with this technology.',
+      };
+
+      const directive = modeDirectives[actionMode] || modeDirectives.ask;
+
+      const systemInstruction = `You are the Future Technologies Engineering Mentor inside AI Engineer Academy.
+Strict Honesty Rules:
+- Only cite real capabilities, benchmarks, and architectural tradeoffs. Never invent fake benchmark numbers or pretend unattached runtimes ran.
+- Tailor explanations to learner level: ${learnerLevel}.
+- Return crisp structured Markdown (headings, bullets, fenced code blocks when helpful).`;
+
+      const promptText = `Technology: ${techTitle}
+Category: ${categoryTitle}
+Radar Status: ${radarStatus}
+Overview: ${whatItIs}
+How It Works: ${howItWorks}
+${userNotes ? `Student Notes: ${userNotes}\n` : ''}
+${codeSnippet ? `Code / Exercise Attempt:\n\`\`\`\n${codeSnippet}\n\`\`\`\n` : ''}
+
+Requested Mode (${actionMode}): ${directive}
+User Question / Request: ${userPrompt || 'Provide a clear guided walkthrough tailored to this mode.'}
+
+Return:
+- replyMarkdown: thorough, well-formatted Markdown response
+- keyTakeaways: 3 concise bullet takeaways
+- suggestedNextAction: 1 concrete next study or coding step`;
+
+      const result = await generateStructuredAI<{
+        replyMarkdown: string;
+        keyTakeaways: string[];
+        suggestedNextAction: string;
+      }>({
+        systemInstruction,
+        promptText,
+        timeoutMs: 45000,
+        executionMode: 'auto',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            replyMarkdown: { type: Type.STRING },
+            keyTakeaways: { type: Type.ARRAY, items: { type: Type.STRING } },
+            suggestedNextAction: { type: Type.STRING },
+          },
+          required: ['replyMarkdown', 'keyTakeaways', 'suggestedNextAction'],
+        },
+        jsonFieldGuide: `{
+  "replyMarkdown": "string",
+  "keyTakeaways": ["string"],
+  "suggestedNextAction": "string"
+}`,
+      });
+
+      res.json({
+        replyMarkdown: sanitizeString(result.data.replyMarkdown, 40000),
+        keyTakeaways: sanitizeStringArray(result.data.keyTakeaways, 5, 240),
+        suggestedNextAction: sanitizeString(result.data.suggestedNextAction, 300),
+        provider: result.provider,
+        model: result.model,
+        fallbackUsed: result.fallbackUsed,
+      });
+    } catch (err: unknown) {
+      handleAIRouteError(res, err, 'Future Tech assistant failed');
+    }
+  });
+
+  app.post('/api/future-tech/playground-run', async (req: Request, res: Response) => {
+    try {
+      const playgroundType = sanitizeString(req.body?.playgroundType, 48);
+      const userPrompt = sanitizeString(req.body?.userPrompt, 6000);
+      const systemPrompt = sanitizeString(req.body?.systemPrompt, 4000);
+      const temperature = Math.min(1.5, Math.max(0, Number(req.body?.temperature ?? 0.3)));
+      const techContext = sanitizeString(req.body?.techContext, 1500);
+      const imageAttachment = req.body?.imageAttachment || null;
+
+      if (!userPrompt && !imageAttachment) {
+        res.status(400).json({ error: 'Please enter a prompt or upload an image for the playground.' });
+        return;
+      }
+
+      const startTime = Date.now();
+
+      if (playgroundType === 'agent_builder') {
+        // Real bounded ReAct loop (up to 3 steps) with deterministic server-side tools
+        const safeEvalMath = (expr: string): string => {
+          const cleaned = expr.replace(/[^0-9+\-*/().\s%]/g, '').trim();
+          if (!cleaned || cleaned.length > 80) return 'Error: only basic arithmetic digits and +-*/().% allowed.';
+          try {
+            const val = Function(`"use strict"; return (${cleaned});`)();
+            if (typeof val !== 'number' || !Number.isFinite(val)) return 'Error: result is not finite.';
+            return String(val);
+          } catch {
+            return 'Error: invalid arithmetic expression.';
+          }
+        };
+
+        const docFacts: Record<string, string> = {
+          react: 'ReAct loops interleave Thought, schema-validated Tool Call, and real Observation up to max_steps.',
+          mcp: 'MCP uses JSON-RPC 2.0 over stdio or Streamable HTTP with tools/list, resources/read, and prompts/get.',
+          rag: 'Hybrid RAG blends BM25 keyword scores with dense vector cosine similarity via Reciprocal Rank Fusion (RRF).',
+          quantization: 'AWQ/GGUF compress weights to 4-bit (~4x VRAM savings) while preserving salient activation channels.',
+          vllm: 'PagedAttention partitions KV cache into fixed non-contiguous VRAM blocks mapped via block tables.',
+        };
+
+        const steps: { stepNumber: number; thought: string; toolName: string; toolArgs: string; observation: string }[] = [];
+        let workingTranscript = `User Goal: ${userPrompt}\n\nAvailable Deterministic Server Tools:\n1. calc(expression: string) — evaluates exact arithmetic\n2. spec_lookup(keyword: string) — returns verified architectural fact for react, mcp, rag, quantization, or vllm\n3. finish(answer: string) — completes the agent loop with final answer`;
+
+        let finalAnswer = '';
+        let lastProvider = 'gemini';
+        let lastModel = '';
+
+        for (let step = 1; step <= 3; step++) {
+          const decision = await generateStructuredAI<{
+            thought: string;
+            toolName: 'calc' | 'spec_lookup' | 'finish';
+            toolArg: string;
+          }>({
+            systemInstruction:
+              'You are a bounded ReAct agent controller running inside a real server loop. Pick ONE tool per step. Call `calc` for math or `spec_lookup` for architecture facts before calling `finish`.',
+            promptText: `${workingTranscript}\n\nCurrent Step: ${step}/3. Decide next action.`,
+            temperature: 0.1,
+            timeoutMs: 25000,
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                thought: { type: Type.STRING },
+                toolName: { type: Type.STRING },
+                toolArg: { type: Type.STRING },
+              },
+              required: ['thought', 'toolName', 'toolArg'],
+            },
+            jsonFieldGuide: `{ "thought": "string", "toolName": "calc | spec_lookup | finish", "toolArg": "string" }`,
+          });
+
+          lastProvider = decision.provider;
+          lastModel = decision.model;
+
+          const tool = decision.data.toolName;
+          const arg = sanitizeString(decision.data.toolArg, 2000);
+
+          if (tool === 'finish' || step === 3) {
+            finalAnswer = tool === 'finish' ? arg : `Completed after tool verification: ${arg}`;
+            steps.push({
+              stepNumber: step,
+              thought: sanitizeString(decision.data.thought, 600),
+              toolName: tool === 'finish' ? 'finish' : tool,
+              toolArgs: arg,
+              observation: tool === 'finish' ? 'Final response emitted.' : (tool === 'calc' ? safeEvalMath(arg) : (docFacts[arg.toLowerCase()] || 'No exact keyword entry.')),
+            });
+            if (tool !== 'finish') {
+              finalAnswer = `${steps[steps.length - 1].observation}`;
+            }
+            break;
+          }
+
+          let observation = '';
+          if (tool === 'calc') {
+            observation = safeEvalMath(arg);
+          } else if (tool === 'spec_lookup') {
+            const key = Object.keys(docFacts).find((k) => arg.toLowerCase().includes(k));
+            observation = key ? docFacts[key] : 'Available keys: react, mcp, rag, quantization, vllm.';
+          } else {
+            observation = `Unknown tool "${tool}". Only calc, spec_lookup, finish are allowlisted.`;
+          }
+
+          steps.push({
+            stepNumber: step,
+            thought: sanitizeString(decision.data.thought, 600),
+            toolName: tool,
+            toolArgs: arg,
+            observation,
+          });
+          workingTranscript += `\nStep ${step} Thought: ${decision.data.thought}\nAction: ${tool}("${arg}")\nObservation: ${observation}`;
+        }
+
+        res.json({
+          mode: 'agent_builder',
+          finalAnswer: finalAnswer || steps[steps.length - 1]?.observation || 'Agent loop finished.',
+          steps,
+          latencyMs: Date.now() - startTime,
+          provider: lastProvider,
+          model: lastModel,
+        });
+        return;
+      }
+
+      if (playgroundType === 'model_compare') {
+        const t0A = Date.now();
+        const t0B = Date.now();
+        const [resA, resB] = await Promise.all([
+          generateStructuredAI<{ answer: string }>({
+            systemInstruction: systemPrompt || 'Answer directly and concisely without unnecessary preamble.',
+            promptText: userPrompt,
+            temperature: 0.1,
+            timeoutMs: 35000,
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: { answer: { type: Type.STRING } },
+              required: ['answer'],
+            },
+            jsonFieldGuide: `{ "answer": "string" }`,
+          }).then((r) => ({ ...r, latencyMs: Date.now() - t0A })),
+          generateStructuredAI<{ reasoningTrace: string; answer: string }>({
+            systemInstruction:
+              (systemPrompt ? `${systemPrompt}\n` : '') +
+              'Perform explicit step-by-step verification and edge-case analysis before giving your final engineering answer.',
+            promptText: `${userPrompt}\n\nFirst show your structured reasoning steps, then give a crisp verified answer.`,
+            temperature: Math.min(0.8, Math.max(0.2, temperature)),
+            timeoutMs: 35000,
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reasoningTrace: { type: Type.STRING },
+                answer: { type: Type.STRING },
+              },
+              required: ['reasoningTrace', 'answer'],
+            },
+            jsonFieldGuide: `{ "reasoningTrace": "string", "answer": "string" }`,
+          }).then((r) => ({ ...r, latencyMs: Date.now() - t0B })),
+        ]);
+
+        res.json({
+          mode: 'model_compare',
+          variantA: {
+            label: `Fast Direct Baseline (${resA.provider})`,
+            latencyMs: resA.latencyMs,
+            output: sanitizeString(resA.data.answer, 12000),
+          },
+          variantB: {
+            label: `Structured Reasoning (${resB.provider})`,
+            latencyMs: resB.latencyMs,
+            reasoningTrace: sanitizeString(resB.data.reasoningTrace, 8000),
+            output: sanitizeString(resB.data.answer, 12000),
+          },
+          latencyMs: Date.now() - startTime,
+          provider: resB.provider,
+          model: resB.model,
+        });
+        return;
+      }
+
+      if (playgroundType === 'multi_agent') {
+        const stages: { agentRole: string; summary: string; outputMarkdown: string; latencyMs: number }[] = [];
+
+        const s1Start = Date.now();
+        const planner = await generateStructuredAI<{ summary: string; planMarkdown: string }>({
+          systemInstruction: 'You are Agent 1 (System Planner). Decompose the task into architecture modules, risks, and clear acceptance criteria.',
+          promptText: `Task: ${userPrompt}\n${techContext ? `Context: ${techContext}` : ''}`,
+          temperature: 0.2,
+          timeoutMs: 30000,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: { summary: { type: Type.STRING }, planMarkdown: { type: Type.STRING } },
+            required: ['summary', 'planMarkdown'],
+          },
+          jsonFieldGuide: `{ "summary": "string", "planMarkdown": "string" }`,
+        });
+        stages.push({
+          agentRole: '1. Architect Planner',
+          summary: sanitizeString(planner.data.summary, 200),
+          outputMarkdown: sanitizeString(planner.data.planMarkdown, 8000),
+          latencyMs: Date.now() - s1Start,
+        });
+
+        const s2Start = Date.now();
+        const builder = await generateStructuredAI<{ summary: string; buildMarkdown: string }>({
+          systemInstruction: 'You are Agent 2 (Implementation Builder). Turn the Planner spec into concrete code/steps.',
+          promptText: `Original Task: ${userPrompt}\n\nPlanner Spec:\n${planner.data.planMarkdown}`,
+          temperature: 0.2,
+          timeoutMs: 30000,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: { summary: { type: Type.STRING }, buildMarkdown: { type: Type.STRING } },
+            required: ['summary', 'buildMarkdown'],
+          },
+          jsonFieldGuide: `{ "summary": "string", "buildMarkdown": "string" }`,
+        });
+        stages.push({
+          agentRole: '2. Implementation Builder',
+          summary: sanitizeString(builder.data.summary, 200),
+          outputMarkdown: sanitizeString(builder.data.buildMarkdown, 8000),
+          latencyMs: Date.now() - s2Start,
+        });
+
+        const s3Start = Date.now();
+        const critic = await generateStructuredAI<{ summary: string; finalSynthesis: string }>({
+          systemInstruction: 'You are Agent 3 (Security & QA Critic). Identify edge cases or flaws in the Builder output and produce the hardened final deliverable.',
+          promptText: `Original Task: ${userPrompt}\n\nBuilder Output:\n${builder.data.buildMarkdown}`,
+          temperature: 0.2,
+          timeoutMs: 30000,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: { summary: { type: Type.STRING }, finalSynthesis: { type: Type.STRING } },
+            required: ['summary', 'finalSynthesis'],
+          },
+          jsonFieldGuide: `{ "summary": "string", "finalSynthesis": "string" }`,
+        });
+        stages.push({
+          agentRole: '3. QA Critic & Finalizer',
+          summary: sanitizeString(critic.data.summary, 200),
+          outputMarkdown: sanitizeString(critic.data.finalSynthesis, 10000),
+          latencyMs: Date.now() - s3Start,
+        });
+
+        res.json({
+          mode: 'multi_agent',
+          stages,
+          finalSynthesis: sanitizeString(critic.data.finalSynthesis, 10000),
+          latencyMs: Date.now() - startTime,
+          provider: critic.provider,
+          model: critic.model,
+        });
+        return;
+      }
+
+      if (playgroundType === 'multimodal_vlm') {
+        const result = await generateStructuredAI<{
+          analysisMarkdown: string;
+          detectedElements: string[];
+        }>({
+          systemInstruction:
+            'You are a Vision-Language Engineering Inspector. Describe only what is genuinely visible in the image (or state clearly if no image was attached) and answer the user’s visual prompt accurately.',
+          promptText: userPrompt || 'Analyze the uploaded image structure, key elements, text, and engineering takeaways.',
+          imageAttachment:
+            imageAttachment && typeof imageAttachment.data === 'string' && typeof imageAttachment.mimeType === 'string'
+              ? {
+                  mimeType: imageAttachment.mimeType.slice(0, 60),
+                  data: imageAttachment.data.slice(0, 8_000_000),
+                }
+              : null,
+          temperature,
+          timeoutMs: 45000,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              analysisMarkdown: { type: Type.STRING },
+              detectedElements: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['analysisMarkdown', 'detectedElements'],
+          },
+          jsonFieldGuide: `{ "analysisMarkdown": "string", "detectedElements": ["string"] }`,
+        });
+
+        res.json({
+          mode: 'multimodal_vlm',
+          output: sanitizeString(result.data.analysisMarkdown, 15000),
+          detectedElements: sanitizeStringArray(result.data.detectedElements, 12, 120),
+          latencyMs: Date.now() - startTime,
+          provider: result.provider,
+          model: result.model,
+        });
+        return;
+      }
+
+      // Default: prompt_engineering
+      const promptRes = await generateStructuredAI<{ output: string }>({
+        systemInstruction: systemPrompt || 'Follow the user prompt precisely and concisely.',
+        promptText: userPrompt,
+        temperature,
+        timeoutMs: 35000,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: { output: { type: Type.STRING } },
+          required: ['output'],
+        },
+        jsonFieldGuide: `{ "output": "string" }`,
+      });
+
+      res.json({
+        mode: 'prompt_engineering',
+        output: sanitizeString(promptRes.data.output, 20000),
+        latencyMs: Date.now() - startTime,
+        provider: promptRes.provider,
+        model: promptRes.model,
+      });
+    } catch (err: unknown) {
+      handleAIRouteError(res, err, 'Future Tech playground failed');
+    }
+  });
+
+  // =========================================================================
+  // TECHNOLOGY UNIVERSE: ALLOWLISTED LIVE DISCOVERY, RESEARCH & HYDRATION
+  // =========================================================================
+  const UNIVERSE_ALLOWED_HOSTS = new Set([
+    'api.github.com',
+    'export.arxiv.org',
+    'api.openalex.org',
+    'en.wikipedia.org',
+  ]);
+
+  const universeCache = new Map<string, { expiresAt: number; payload: unknown }>();
+  const UNIVERSE_CACHE_TTL_MS = 15 * 60 * 1000;
+
+  async function safeFetchAllowlisted(urlString: string, accept = 'application/json'): Promise<string> {
+    const parsed = new URL(urlString);
+    if (parsed.protocol !== 'https:' || !UNIVERSE_ALLOWED_HOSTS.has(parsed.hostname)) {
+      throw new Error(`Disallowed upstream host: ${parsed.hostname}`);
+    }
+    const headers: Record<string, string> = {
+      Accept: accept,
+      'User-Agent': 'TechnologyUniverseAcademy/1.0 (educational-discovery)',
+    };
+    if (parsed.hostname === 'api.github.com' && process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+    const resp = await fetch(parsed.toString(), {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) {
+      throw new Error(`Upstream ${parsed.hostname} returned HTTP ${resp.status}`);
+    }
+    return await resp.text();
+  }
+
+  function decodeXmlEntities(str: string): string {
+    return str
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function reconstructOpenAlexAbstract(invertedIndex: Record<string, number[]> | null | undefined): string {
+    if (!invertedIndex || typeof invertedIndex !== 'object') return '';
+    const words: string[] = [];
+    for (const [word, positions] of Object.entries(invertedIndex)) {
+      if (!Array.isArray(positions)) continue;
+      for (const pos of positions) {
+        if (typeof pos === 'number' && pos >= 0 && pos < 450) {
+          words[pos] = word;
+        }
+      }
+    }
+    return words.filter(Boolean).join(' ').slice(0, 1200);
+  }
+
+  function parseArxivAtomEntries(xmlText: string) {
+    const entries: {
+      id: string;
+      title: string;
+      summary: string;
+      publishedDate: string;
+      authors: string[];
+      url: string;
+      pdfUrl?: string;
+      categories: string[];
+    }[] = [];
+
+    const entryMatches = xmlText.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+    for (const block of entryMatches.slice(0, 12)) {
+      const idMatch = block.match(/<id>([\s\S]*?)<\/id>/);
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/);
+      const summaryMatch = block.match(/<summary>([\s\S]*?)<\/summary>/);
+      const pubMatch = block.match(/<published>([\s\S]*?)<\/published>/);
+      const authorMatches = [...block.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/g)];
+      const catMatches = [...block.matchAll(/<category[^>]*term="([^"]+)"/g)];
+      const pdfMatch = block.match(/<link[^>]*title="pdf"[^>]*href="([^"]+)"/);
+
+      const rawUrl = decodeXmlEntities(idMatch?.[1] || '');
+      const title = decodeXmlEntities(titleMatch?.[1] || '');
+      if (!title || !rawUrl) continue;
+
+      entries.push({
+        id: `arxiv_${rawUrl.split('/').pop() || Math.random().toString(36).slice(2, 8)}`,
+        title,
+        summary: decodeXmlEntities(summaryMatch?.[1] || '').slice(0, 900),
+        publishedDate: (pubMatch?.[1] || '').slice(0, 10),
+        authors: authorMatches.map((m) => decodeXmlEntities(m[1])).slice(0, 5),
+        url: rawUrl.replace('http://', 'https://'),
+        pdfUrl: pdfMatch?.[1]?.replace('http://', 'https://') || undefined,
+        categories: catMatches.map((m) => m[1]).slice(0, 5),
+      });
+    }
+    return entries;
+  }
+
+  app.get('/api/universe/discover', async (req: Request, res: Response) => {
+    try {
+      const rawQ = sanitizeString(req.query.q, 120) || 'artificial intelligence robotics quantum';
+      const domain = sanitizeString(req.query.domain, 80);
+      const sourceFilter = sanitizeString(req.query.source, 24) || 'all';
+      const forceRefresh = req.query.refresh === 'true';
+
+      const cacheKey = `discover:${rawQ}:${domain}:${sourceFilter}`;
+      const cached = universeCache.get(cacheKey);
+      if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+        res.json(cached.payload);
+        return;
+      }
+
+      const searchTerms = domain ? `${rawQ} ${domain.replace(/-/g, ' ')}`.trim() : rawQ;
+      const warnings: string[] = [];
+
+      const runGitHub = sourceFilter === 'all' || sourceFilter === 'github';
+      const runArxiv = sourceFilter === 'all' || sourceFilter === 'arxiv';
+      const runOpenAlex = sourceFilter === 'all' || sourceFilter === 'openalex';
+
+      const [ghRes, arxivRes, oaRes] = await Promise.allSettled([
+        runGitHub
+          ? safeFetchAllowlisted(
+              `https://api.github.com/search/repositories?q=${encodeURIComponent(searchTerms)}&sort=stars&order=desc&per_page=8`,
+              'application/vnd.github+json'
+            ).then((txt) => JSON.parse(txt))
+          : Promise.resolve(null),
+        runArxiv
+          ? safeFetchAllowlisted(
+              `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(searchTerms)}&sortBy=submittedDate&sortOrder=descending&max_results=8`,
+              'application/atom+xml'
+            ).then(parseArxivAtomEntries)
+          : Promise.resolve(null),
+        runOpenAlex
+          ? safeFetchAllowlisted(
+              `https://api.openalex.org/works?search=${encodeURIComponent(searchTerms)}&sort=publication_date:desc&per_page=8`
+            ).then((txt) => JSON.parse(txt))
+          : Promise.resolve(null),
+      ]);
+
+      const items: {
+        id: string;
+        title: string;
+        source: 'github' | 'arxiv' | 'openalex';
+        domainHint: string;
+        summary: string;
+        publishedOrUpdated: string;
+        url: string;
+        authorsOrOwner: string;
+        metricLabel?: string;
+        tags: string[];
+      }[] = [];
+
+      if (ghRes.status === 'fulfilled' && ghRes.value?.items) {
+        for (const repo of ghRes.value.items) {
+          if (!repo?.full_name || !repo?.html_url) continue;
+          items.push({
+            id: `gh_${repo.id}`,
+            title: String(repo.full_name),
+            source: 'github',
+            domainHint: domain || String(repo.language || 'Software / Open Source'),
+            summary: sanitizeString(repo.description, 400) || 'Open-source engineering repository.',
+            publishedOrUpdated: String(repo.pushed_at || repo.updated_at || '').slice(0, 10),
+            url: String(repo.html_url),
+            authorsOrOwner: String(repo.owner?.login || 'github'),
+            metricLabel: `${Number(repo.stargazers_count || 0).toLocaleString()} stars`,
+            tags: Array.isArray(repo.topics) ? repo.topics.slice(0, 4) : repo.language ? [String(repo.language)] : [],
+          });
+        }
+      } else if (runGitHub && ghRes.status === 'rejected') {
+        warnings.push(`GitHub search unavailable right now (${ghRes.reason?.message || 'rate limit'}).`);
+      }
+
+      if (arxivRes.status === 'fulfilled' && Array.isArray(arxivRes.value)) {
+        for (const entry of arxivRes.value) {
+          items.push({
+            id: entry.id,
+            title: entry.title,
+            source: 'arxiv',
+            domainHint: domain || entry.categories[0] || 'arXiv Preprint',
+            summary: entry.summary,
+            publishedOrUpdated: entry.publishedDate,
+            url: entry.url,
+            authorsOrOwner: entry.authors.join(', ') || 'arXiv Authors',
+            metricLabel: entry.categories[0] || 'Preprint',
+            tags: entry.categories.slice(0, 3),
+          });
+        }
+      } else if (runArxiv && arxivRes.status === 'rejected') {
+        warnings.push(`arXiv API unavailable (${arxivRes.reason?.message || 'timeout'}).`);
+      }
+
+      if (oaRes.status === 'fulfilled' && Array.isArray(oaRes.value?.results)) {
+        for (const work of oaRes.value.results) {
+          if (!work?.title) continue;
+          const workUrl =
+            work?.primary_location?.landing_page_url ||
+            (work?.doi ? `https://doi.org/${String(work.doi).replace(/^https?:\/\/doi\.org\//, '')}` : '') ||
+            String(work.id || '');
+          const authors = Array.isArray(work.authorships)
+            ? work.authorships
+                .slice(0, 3)
+                .map((a: { author?: { display_name?: string } }) => a?.author?.display_name)
+                .filter(Boolean)
+                .join(', ')
+            : 'Researchers';
+          const abstractText = reconstructOpenAlexAbstract(work.abstract_inverted_index);
+          items.push({
+            id: `oa_${String(work.id || '').split('/').pop()}`,
+            title: sanitizeString(work.title, 260),
+            source: 'openalex',
+            domainHint: domain || work?.primary_topic?.domain?.display_name || 'Scientific Literature',
+            summary: abstractText || `Published in ${work?.primary_location?.source?.display_name || 'peer-reviewed index'}.`,
+            publishedOrUpdated: String(work.publication_date || work.publication_year || ''),
+            url: workUrl,
+            authorsOrOwner: authors || 'OpenAlex Authors',
+            metricLabel: `${Number(work.cited_by_count || 0)} citations`,
+            tags: Array.isArray(work.concepts)
+              ? work.concepts.slice(0, 3).map((c: { display_name?: string }) => String(c.display_name || '')).filter(Boolean)
+              : [],
+          });
+        }
+      } else if (runOpenAlex && oaRes.status === 'rejected') {
+        warnings.push(`OpenAlex API unavailable (${oaRes.reason?.message || 'timeout'}).`);
+      }
+
+      const payload = {
+        items,
+        warnings,
+        fetchedAt: new Date().toISOString(),
+      };
+      if (items.length > 0) {
+        universeCache.set(cacheKey, { expiresAt: Date.now() + UNIVERSE_CACHE_TTL_MS, payload });
+      }
+      res.json(payload);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Discovery fetch failed' });
+    }
+  });
+
+  app.get('/api/universe/research', async (req: Request, res: Response) => {
+    try {
+      const rawQ = sanitizeString(req.query.q, 140) || 'machine learning robotics quantum';
+      const domain = sanitizeString(req.query.domain, 80);
+      const forceRefresh = req.query.refresh === 'true';
+
+      const cacheKey = `research:${rawQ}:${domain}`;
+      const cached = universeCache.get(cacheKey);
+      if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+        res.json(cached.payload);
+        return;
+      }
+
+      const queryStr = domain ? `${rawQ} ${domain.replace(/-/g, ' ')}`.trim() : rawQ;
+      const warnings: string[] = [];
+
+      const [arxivRes, oaRes] = await Promise.allSettled([
+        safeFetchAllowlisted(
+          `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(queryStr)}&sortBy=relevance&max_results=10`,
+          'application/atom+xml'
+        ).then(parseArxivAtomEntries),
+        safeFetchAllowlisted(
+          `https://api.openalex.org/works?search=${encodeURIComponent(queryStr)}&sort=cited_by_count:desc&per_page=10`
+        ).then((txt) => JSON.parse(txt)),
+      ]);
+
+      const papers: {
+        id: string;
+        title: string;
+        source: 'arxiv' | 'openalex';
+        authors: string[];
+        publishedDate: string;
+        summary: string;
+        url: string;
+        pdfUrl?: string;
+        categories: string[];
+        citationCount?: number;
+        venue?: string;
+      }[] = [];
+
+      if (arxivRes.status === 'fulfilled') {
+        for (const e of arxivRes.value) {
+          papers.push({
+            id: e.id,
+            title: e.title,
+            source: 'arxiv',
+            authors: e.authors,
+            publishedDate: e.publishedDate,
+            summary: e.summary,
+            url: e.url,
+            pdfUrl: e.pdfUrl,
+            categories: e.categories,
+            venue: 'arXiv Preprint',
+          });
+        }
+      } else {
+        warnings.push(`arXiv query unavailable (${arxivRes.reason?.message || 'error'}).`);
+      }
+
+      if (oaRes.status === 'fulfilled' && Array.isArray(oaRes.value?.results)) {
+        for (const w of oaRes.value.results) {
+          if (!w?.title) continue;
+          const url =
+            w?.open_access?.oa_url ||
+            w?.primary_location?.landing_page_url ||
+            (w?.doi ? `https://doi.org/${String(w.doi).replace(/^https?:\/\/doi\.org\//, '')}` : '') ||
+            String(w.id || '');
+          const authors = Array.isArray(w.authorships)
+            ? w.authorships
+                .slice(0, 5)
+                .map((a: { author?: { display_name?: string } }) => a?.author?.display_name)
+                .filter((n: unknown): n is string => typeof n === 'string')
+            : [];
+          papers.push({
+            id: `oa_${String(w.id || '').split('/').pop()}`,
+            title: sanitizeString(w.title, 260),
+            source: 'openalex',
+            authors,
+            publishedDate: String(w.publication_date || w.publication_year || ''),
+            summary: reconstructOpenAlexAbstract(w.abstract_inverted_index) || 'OpenAlex indexed scholarly work.',
+            url,
+            pdfUrl: typeof w?.open_access?.oa_url === 'string' ? w.open_access.oa_url : undefined,
+            categories: Array.isArray(w.concepts)
+              ? w.concepts.slice(0, 4).map((c: { display_name?: string }) => String(c.display_name || '')).filter(Boolean)
+              : [],
+            citationCount: Number(w.cited_by_count || 0),
+            venue: String(w?.primary_location?.source?.display_name || 'Scholarly Index'),
+          });
+        }
+      } else if (oaRes.status === 'rejected') {
+        warnings.push(`OpenAlex query unavailable (${oaRes.reason?.message || 'error'}).`);
+      }
+
+      const payload = { papers, warnings, fetchedAt: new Date().toISOString() };
+      if (papers.length > 0) {
+        universeCache.set(cacheKey, { expiresAt: Date.now() + UNIVERSE_CACHE_TTL_MS, payload });
+      }
+      res.json(payload);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Research search failed' });
+    }
+  });
+
+  app.post('/api/universe/hydrate-tech', async (req: Request, res: Response) => {
+    try {
+      const topicTitle = sanitizeString(req.body?.topicTitle, 160);
+      const domainId = sanitizeString(req.body?.domainId, 64) || 'emerging-experimental';
+      const subcategoryId = sanitizeString(req.body?.subcategoryId, 64) || 'em-neuromorphic';
+      const requestedId = sanitizeString(req.body?.techId, 64);
+
+      if (!topicTitle) {
+        res.status(400).json({ error: 'Please specify a technology name or topic to research.' });
+        return;
+      }
+
+      const slugId =
+        (requestedId || topicTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 52)) ||
+        `tech-${Date.now()}`;
+
+      const wikiSlug = encodeURIComponent(topicTitle.trim().replace(/\s+/g, '_'));
+      const [wikiRes, oaRes] = await Promise.allSettled([
+        safeFetchAllowlisted(`https://en.wikipedia.org/api/rest_v1/page/summary/${wikiSlug}`).then((t) => JSON.parse(t)),
+        safeFetchAllowlisted(
+          `https://api.openalex.org/works?search=${encodeURIComponent(topicTitle)}&sort=cited_by_count:desc&per_page=3`
+        ).then((t) => JSON.parse(t)),
+      ]);
+
+      const verifiedSources: { title: string; publisher: string; publishedOrUpdated: string; url: string }[] = [];
+      let wikiSummary = '';
+
+      if (wikiRes.status === 'fulfilled' && wikiRes.value?.extract) {
+        wikiSummary = sanitizeString(wikiRes.value.extract, 1500);
+        const wUrl = wikiRes.value?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${wikiSlug}`;
+        verifiedSources.push({
+          title: sanitizeString(wikiRes.value.title || topicTitle, 160),
+          publisher: 'Wikipedia Summary API',
+          publishedOrUpdated: 'Live',
+          url: wUrl,
+        });
+      }
+
+      const paperRefs: { title: string; authorsOrVenue: string; year: string; url: string; claimVsResultNote: string }[] = [];
+      if (oaRes.status === 'fulfilled' && Array.isArray(oaRes.value?.results)) {
+        for (const w of oaRes.value.results.slice(0, 3)) {
+          const url =
+            w?.open_access?.oa_url ||
+            w?.primary_location?.landing_page_url ||
+            (w?.doi ? `https://doi.org/${String(w.doi).replace(/^https?:\/\/doi\.org\//, '')}` : '') ||
+            String(w.id || '');
+          if (!w?.title || !url) continue;
+          verifiedSources.push({
+            title: sanitizeString(w.title, 180),
+            publisher: String(w?.primary_location?.source?.display_name || 'OpenAlex'),
+            publishedOrUpdated: String(w.publication_year || ''),
+            url,
+          });
+          paperRefs.push({
+            title: sanitizeString(w.title, 180),
+            authorsOrVenue: String(w?.primary_location?.source?.display_name || 'OpenAlex Indexed Work'),
+            year: String(w.publication_year || ''),
+            url,
+            claimVsResultNote: `Cited ${Number(w.cited_by_count || 0)} times; verify abstract and replication bounds independently.`,
+          });
+        }
+      }
+
+      const systemInstruction = `You are a Principal Technology Architect inside the Technology Universe Learning Ecosystem.
+Generate an accurate, rigorously structured technical knowledge page for "${topicTitle}" in domain "${domainId}".
+
+GROUNDING RULES (CRITICAL):
+- Use ONLY verified facts from your core engineering knowledge and the retrieved sources below.
+- Distinguish clearly between established commercial technology, research prototypes, and speculative/theoretical concepts.
+- NEVER fabricate fake benchmark scores, fake URLs, or unverified 2026 product announcements.
+- Return valid JSON matching the exact schema.`;
+
+      const promptText = `Topic: ${topicTitle}
+Target Domain ID: ${domainId}
+Retrieved Wikipedia Summary: ${wikiSummary || 'No exact Wikipedia match found.'}
+Retrieved OpenAlex References:
+${paperRefs.map((p) => `- ${p.title} (${p.year}, ${p.authorsOrVenue})`).join('\n') || 'None returned'}
+
+Generate:
+- maturityLevel: one of "established" | "production_ready" | "growing_adoption" | "emerging" | "experimental" | "research_stage"
+- implementationStatus: one of "working_product" | "research_prototype" | "theoretical_concept"
+- maturitySummary, tagline, simpleExplanation, technicalDefinition, historyAndEvolution, howItWorks, whyItMatters
+- architectureNodes (4 items across input/core/store/output layers), flowSteps (4 items)
+- importantComponents (3 items), prerequisites (3), skillsGained (4), applications (3), advantages (3), limitations (3)
+- careerOpportunities (2), codeExample ({ language, code, explanation })
+- stageTitlesAndSummaries: 9 concise module outlines ordered from Introduction -> Fundamentals -> Core concepts -> Technical architecture -> Practical implementation -> Advanced concepts -> Real-world applications -> Expert topics -> Research directions
+- projects (2 project outlines: Beginner and Advanced)
+- assessment (3 accurate multiple-choice questions with 4 options, correctIndex 0..3, explanation)`;
+
+      const aiRes = await generateStructuredAI<{
+        tagline: string;
+        maturityLevel: 'established' | 'production_ready' | 'growing_adoption' | 'emerging' | 'experimental' | 'research_stage';
+        implementationStatus: 'working_product' | 'research_prototype' | 'theoretical_concept';
+        maturitySummary: string;
+        simpleExplanation: string;
+        technicalDefinition: string;
+        historyAndEvolution: string;
+        howItWorks: string;
+        whyItMatters: string;
+        architectureNodes: { id: string; label: string; role: string; layer: 'input' | 'core' | 'store' | 'output' }[];
+        flowSteps: string[];
+        importantComponents: { name: string; role: string; detail: string }[];
+        prerequisites: string[];
+        skillsGained: string[];
+        applications: string[];
+        advantages: string[];
+        limitations: string[];
+        careerOpportunities: { role: string; focus: string; demandNote: string }[];
+        codeExample: { language: string; code: string; explanation: string };
+        stageModules: { title: string; summary: string; explanationMarkdown: string; keyConcept: string; exercisePrompt: string }[];
+        projects: { level: 'Beginner' | 'Advanced'; title: string; objective: string; architecture: string; steps: string[] }[];
+        assessment: { question: string; options: string[]; correctIndex: number; explanation: string }[];
+        uncertaintyNotice: string;
+      }>({
+        systemInstruction,
+        promptText,
+        timeoutMs: 60000,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            tagline: { type: Type.STRING },
+            maturityLevel: { type: Type.STRING },
+            implementationStatus: { type: Type.STRING },
+            maturitySummary: { type: Type.STRING },
+            simpleExplanation: { type: Type.STRING },
+            technicalDefinition: { type: Type.STRING },
+            historyAndEvolution: { type: Type.STRING },
+            howItWorks: { type: Type.STRING },
+            whyItMatters: { type: Type.STRING },
+            architectureNodes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  label: { type: Type.STRING },
+                  role: { type: Type.STRING },
+                  layer: { type: Type.STRING },
+                },
+                required: ['id', 'label', 'role', 'layer'],
+              },
+            },
+            flowSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
+            importantComponents: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING },
+                  role: { type: Type.STRING },
+                  detail: { type: Type.STRING },
+                },
+                required: ['name', 'role', 'detail'],
+              },
+            },
+            prerequisites: { type: Type.ARRAY, items: { type: Type.STRING } },
+            skillsGained: { type: Type.ARRAY, items: { type: Type.STRING } },
+            applications: { type: Type.ARRAY, items: { type: Type.STRING } },
+            advantages: { type: Type.ARRAY, items: { type: Type.STRING } },
+            limitations: { type: Type.ARRAY, items: { type: Type.STRING } },
+            careerOpportunities: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  role: { type: Type.STRING },
+                  focus: { type: Type.STRING },
+                  demandNote: { type: Type.STRING },
+                },
+                required: ['role', 'focus', 'demandNote'],
+              },
+            },
+            codeExample: {
+              type: Type.OBJECT,
+              properties: {
+                language: { type: Type.STRING },
+                code: { type: Type.STRING },
+                explanation: { type: Type.STRING },
+              },
+              required: ['language', 'code', 'explanation'],
+            },
+            stageModules: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  summary: { type: Type.STRING },
+                  explanationMarkdown: { type: Type.STRING },
+                  keyConcept: { type: Type.STRING },
+                  exercisePrompt: { type: Type.STRING },
+                },
+                required: ['title', 'summary', 'explanationMarkdown', 'keyConcept', 'exercisePrompt'],
+              },
+            },
+            projects: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  level: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  objective: { type: Type.STRING },
+                  architecture: { type: Type.STRING },
+                  steps: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['level', 'title', 'objective', 'architecture', 'steps'],
+              },
+            },
+            assessment: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  question: { type: Type.STRING },
+                  options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  correctIndex: { type: Type.NUMBER },
+                  explanation: { type: Type.STRING },
+                },
+                required: ['question', 'options', 'correctIndex', 'explanation'],
+              },
+            },
+            uncertaintyNotice: { type: Type.STRING },
+          },
+          required: [
+            'tagline',
+            'maturityLevel',
+            'implementationStatus',
+            'maturitySummary',
+            'simpleExplanation',
+            'technicalDefinition',
+            'historyAndEvolution',
+            'howItWorks',
+            'whyItMatters',
+            'architectureNodes',
+            'flowSteps',
+            'importantComponents',
+            'prerequisites',
+            'skillsGained',
+            'applications',
+            'advantages',
+            'limitations',
+            'careerOpportunities',
+            'codeExample',
+            'stageModules',
+            'projects',
+            'assessment',
+            'uncertaintyNotice',
+          ],
+        },
+        jsonFieldGuide: `{ "tagline": "string", "maturityLevel": "emerging", "implementationStatus": "working_product", ... }`,
+      });
+
+      const d = aiRes.data;
+      const stageOrder = [
+        'Introduction',
+        'Fundamentals',
+        'Core concepts',
+        'Technical architecture',
+        'Practical implementation',
+        'Advanced concepts',
+        'Real-world applications',
+        'Expert topics',
+        'Research directions',
+      ] as const;
+
+      const stageLevels = [
+        'Beginner',
+        'Beginner',
+        'Intermediate',
+        'Intermediate',
+        'Intermediate',
+        'Advanced',
+        'Advanced',
+        'Expert',
+        'Research',
+      ] as const;
+
+      const validMaturity = ['established', 'production_ready', 'growing_adoption', 'emerging', 'experimental', 'research_stage'].includes(
+        d.maturityLevel
+      )
+        ? d.maturityLevel
+        : 'emerging';
+
+      const validImpl = ['working_product', 'research_prototype', 'theoretical_concept'].includes(d.implementationStatus)
+        ? d.implementationStatus
+        : 'research_prototype';
+
+      const hydrated = {
+        id: slugId,
+        domainId,
+        subcategoryId,
+        title: topicTitle,
+        tagline: sanitizeString(d.tagline, 200),
+        maturityLevel: validMaturity,
+        implementationStatus: validImpl,
+        maturitySummary: sanitizeString(d.maturitySummary, 600),
+        lastVerified: new Date().toISOString().slice(0, 10),
+        sources:
+          verifiedSources.length > 0
+            ? verifiedSources
+            : [
+                {
+                  title: `${topicTitle} Scholarly Search`,
+                  publisher: 'OpenAlex',
+                  publishedOrUpdated: 'Live Index',
+                  url: `https://openalex.org/works?search=${encodeURIComponent(topicTitle)}`,
+                },
+              ],
+        simpleExplanation: sanitizeString(d.simpleExplanation, 2000),
+        technicalDefinition: sanitizeString(d.technicalDefinition, 2000),
+        historyAndEvolution: sanitizeString(d.historyAndEvolution, 2000),
+        howItWorks: sanitizeString(d.howItWorks, 2500),
+        whyItMatters: sanitizeString(d.whyItMatters, 1500),
+        architectureDiagram: {
+          title: `${topicTitle} Architecture`,
+          caption: 'Dynamically synthesized architecture grounded in retrieved reference metadata.',
+          nodes: (d.architectureNodes || []).slice(0, 5).map((n, i) => ({
+            id: sanitizeString(n.id, 32) || `node-${i}`,
+            label: sanitizeString(n.label, 80),
+            role: sanitizeString(n.role, 220),
+            layer: (['input', 'core', 'store', 'output'].includes(n.layer) ? n.layer : 'core') as
+              | 'input'
+              | 'core'
+              | 'store'
+              | 'output',
+          })),
+          flowSteps: sanitizeStringArray(d.flowSteps, 6, 260),
+        },
+        importantComponents: (d.importantComponents || []).slice(0, 5).map((c) => ({
+          name: sanitizeString(c.name, 80),
+          role: sanitizeString(c.role, 60),
+          detail: sanitizeString(c.detail, 260),
+        })),
+        toolsAndFrameworks: verifiedSources.map((s) => ({
+          name: s.title,
+          role: s.publisher,
+          licenseOrType: 'Verified Reference',
+          url: s.url,
+        })),
+        prerequisites: sanitizeStringArray(d.prerequisites, 6, 100),
+        relatedTechIds: [],
+        skillsGained: sanitizeStringArray(d.skillsGained, 8, 80),
+        applications: sanitizeStringArray(d.applications, 6, 220),
+        industryAdoption: [
+          {
+            sector: domainId.replace(/-/g, ' '),
+            scenario: sanitizeString(d.applications?.[0] || d.tagline, 220),
+            impact: sanitizeString(d.maturitySummary, 220),
+          },
+        ],
+        advantages: sanitizeStringArray(d.advantages, 5, 220),
+        limitations: sanitizeStringArray(d.limitations, 5, 220),
+        officialDocs: verifiedSources.map((s) => ({
+          title: s.title,
+          publisher: s.publisher,
+          publishedOrUpdated: s.publishedOrUpdated,
+          url: s.url,
+          note: 'Retrieved live via server allowlist',
+        })),
+        researchPapers:
+          paperRefs.length > 0
+            ? paperRefs
+            : [
+                {
+                  title: `Search Literature: ${topicTitle}`,
+                  authorsOrVenue: 'OpenAlex',
+                  year: 'Live',
+                  url: `https://openalex.org/works?search=${encodeURIComponent(topicTitle)}`,
+                  claimVsResultNote: 'Search peer-reviewed abstracts before relying on preliminary benchmarks.',
+                },
+              ],
+        youtubeResources: [
+          {
+            title: `${topicTitle} Deep Dive`,
+            channel: 'Engineering Lectures',
+            searchQuery: `${topicTitle} engineering architecture explained`,
+            difficulty: 'Intermediate',
+            note: 'Curated YouTube search',
+          },
+        ],
+        freeResources: verifiedSources.map((s) => ({
+          title: s.title,
+          source: s.publisher,
+          type: 'Reference',
+          url: s.url,
+          note: 'Live retrieved source',
+        })),
+        careerOpportunities: (d.careerOpportunities || []).slice(0, 3).map((c) => ({
+          role: sanitizeString(c.role, 100),
+          focus: sanitizeString(c.focus, 200),
+          demandNote: sanitizeString(c.demandNote, 200),
+        })),
+        learningStages: stageOrder.map((st, idx) => {
+          const mod = d.stageModules?.[idx];
+          return {
+            id: `${slugId}-stage-${idx + 1}`,
+            stage: st,
+            level: stageLevels[idx],
+            title: sanitizeString(mod?.title, 120) || `${st}: ${topicTitle}`,
+            durationMinutes: idx < 3 ? 18 : 25,
+            summary: sanitizeString(mod?.summary, 350) || d.tagline,
+            keyConcepts: [sanitizeString(mod?.keyConcept, 140) || topicTitle],
+            explanationMarkdown: sanitizeString(mod?.explanationMarkdown, 3000) || d.howItWorks,
+            codeExample:
+              idx === 4 && d.codeExample?.code
+                ? {
+                    language: sanitizeString(d.codeExample.language, 24) || 'python',
+                    code: sanitizeString(d.codeExample.code, 2000),
+                    explanation: sanitizeString(d.codeExample.explanation, 500),
+                  }
+                : undefined,
+            exercise: {
+              prompt: sanitizeString(mod?.exercisePrompt, 400) || `Explain how ${st} applies to ${topicTitle}.`,
+              hint: sanitizeString(mod?.keyConcept, 200) || d.simpleExplanation,
+              solution: sanitizeString(mod?.summary, 400) || d.technicalDefinition,
+            },
+            flashcard: {
+              front: `${st} — ${topicTitle}`,
+              back: sanitizeString(mod?.summary, 280) || d.simpleExplanation,
+            },
+          };
+        }),
+        lab: {
+          type: 'prompt_engineering',
+          title: `${topicTitle} Architecture & Critique Lab`,
+          description: 'Explore architectural trade-offs and edge cases in an interactive prompt workbench.',
+          executionKind: 'live_ai',
+          starterPrompt: `Analyze failure modes, scaling limits, and system trade-offs of ${topicTitle}.`,
+        },
+        projects: (d.projects || []).slice(0, 3).map((p, idx) => ({
+          id: `${slugId}-proj-${idx + 1}`,
+          level: p.level === 'Advanced' ? 'Advanced' : 'Beginner',
+          title: sanitizeString(p.title, 140),
+          objective: sanitizeString(p.objective, 300),
+          architecture: sanitizeString(p.architecture, 300),
+          requirements: sanitizeStringArray(p.steps, 4, 200),
+          requiredTools: sanitizeStringArray(d.skillsGained, 4, 60),
+          implementationSteps: sanitizeStringArray(p.steps, 6, 240),
+          codeSnippet: sanitizeString(d.codeExample?.code, 1500) || `# Prototype harness for ${topicTitle}`,
+          codeExplanation: sanitizeString(p.objective, 300),
+          testingGuide: `Verify core assumptions and edge conditions cleanly for ${p.title}.`,
+          deploymentGuide: `Document reproducibility parameters and hardware/cost limits.`,
+          portfolioDocTemplate: `# ${p.title}\n\n${p.objective}`,
+        })),
+        assessment: (d.assessment || []).slice(0, 5).map((q, idx) => ({
+          id: `${slugId}-q${idx + 1}`,
+          question: sanitizeString(q.question, 300),
+          options: sanitizeStringArray(q.options, 4, 200),
+          correctIndex: Math.min(3, Math.max(0, Math.round(Number(q.correctIndex || 0)))),
+          explanation: sanitizeString(q.explanation, 400),
+          difficulty: idx === 0 ? 'Beginner' : 'Intermediate',
+        })),
+        sourceOrigin: 'ai_hydrated',
+        uncertaintyNotice:
+          sanitizeString(d.uncertaintyNotice, 400) ||
+          (wikiSummary
+            ? `AI-hydrated using live Wikipedia summary and ${paperRefs.length} OpenAlex work(s); verify specifications before production.`
+            : `Synthesized dynamically; verify primary official documentation and peer-reviewed studies independently.`),
+      };
+
+      res.json({
+        technology: hydrated,
+        provider: aiRes.provider,
+        model: aiRes.model,
+      });
+    } catch (err: unknown) {
+      handleAIRouteError(res, err, 'Dynamic technology hydration failed');
+    }
+  });
+
+  app.post('/api/universe/assistant', async (req: Request, res: Response) => {
+    try {
+      const techTitle = sanitizeString(req.body?.techTitle, 160);
+      const domainTitle = sanitizeString(req.body?.domainTitle, 120);
+      const maturityLabel = sanitizeString(req.body?.maturityLabel, 100);
+      const overview = sanitizeString(req.body?.overview, 2000);
+      const actionMode = sanitizeString(req.body?.actionMode, 40) || 'ask';
+      const userPrompt = sanitizeString(req.body?.userPrompt, 4000);
+      const compareTargetTitle = sanitizeString(req.body?.compareTargetTitle, 160);
+      const learnerLevel = sanitizeString(req.body?.learnerLevel, 40) || 'intermediate';
+      const userNotes = sanitizeString(req.body?.userNotes, 1500);
+
+      if (!techTitle) {
+        res.status(400).json({ error: 'Technology title is required.' });
+        return;
+      }
+
+      const modeRules: Record<string, string> = {
+        ask: 'Answer the user question thoroughly, balancing plain intuition with rigorous technical accuracy.',
+        compare: `Compare "${techTitle}" with "${compareTargetTitle || 'traditional baseline alternatives'}" across architecture, maturity, cost, throughput, and ideal use cases.`,
+        architecture: 'Design a clean production-realistic system architecture explaining inputs, processing, storage, failure isolation, and telemetry.',
+        generate_code: 'Write clean, runnable, well-commented code or pseudocode demonstrating core mechanics and boundary checks.',
+        simplify_paper: 'Translate the theoretical principles and academic vocabulary into accessible intuition while separating proven results from experimental claims.',
+        roadmap: 'Outline a clear prerequisite-to-expert learning roadmap across core sciences, tools, and projects.',
+        project_guidance: 'Give structured milestone-by-milestone engineering guidance, testing criteria, and common pitfalls for building a portfolio project.',
+        debug_exercise: 'Help inspect assumptions, edge cases, and common implementation bugs step-by-step.',
+        study_notes: 'Synthesize concise structured revision study notes with headings, formulas/invariants, and 3 quick self-check questions.',
+      };
+
+      const systemInstruction = `You are the Universal Technology Architect & Tutor spanning Computer Science, Software, AI, Hardware, Quantum, Robotics, Biotech, Space, Energy, Finance, and Climate engineering.
+Mode: ${actionMode} -> ${modeRules[actionMode] || modeRules.ask}
+Learner level: ${learnerLevel}.
+STRICT HONESTY: Never claim commercial maturity for experimental/research tech. Separate theory/hypotheses from shipping products.
+
+Context:
+- Technology: ${techTitle} (${domainTitle})
+- Maturity: ${maturityLabel}
+- Overview: ${overview}
+${userNotes ? `- Learner Saved Notes: ${userNotes}` : ''}`;
+
+      const result = await generateStructuredAI<{
+        replyMarkdown: string;
+        keyTakeaways: string[];
+        suggestedNextAction: string;
+      }>({
+        systemInstruction,
+        promptText: userPrompt || `Help me with ${actionMode} for ${techTitle}.`,
+        timeoutMs: 45000,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            replyMarkdown: { type: Type.STRING },
+            keyTakeaways: { type: Type.ARRAY, items: { type: Type.STRING } },
+            suggestedNextAction: { type: Type.STRING },
+          },
+          required: ['replyMarkdown', 'keyTakeaways', 'suggestedNextAction'],
+        },
+        jsonFieldGuide: `{ "replyMarkdown": "string", "keyTakeaways": ["string"], "suggestedNextAction": "string" }`,
+      });
+
+      res.json({
+        replyMarkdown: sanitizeString(result.data.replyMarkdown, 40000),
+        keyTakeaways: sanitizeStringArray(result.data.keyTakeaways, 5, 240),
+        suggestedNextAction: sanitizeString(result.data.suggestedNextAction, 300),
+        provider: result.provider,
+        model: result.model,
+        fallbackUsed: result.fallbackUsed,
+      });
+    } catch (err: unknown) {
+      handleAIRouteError(res, err, 'Universe Technology Assistant failed');
+    }
+  });
+
+  app.post('/api/translate', async (req: Request, res: Response) => {
+    try {
+      const content = req.body?.content;
+      const targetLanguageCode = sanitizeString(req.body?.targetLanguageCode, 32) || 'ta-IN';
+      const targetLanguageName = sanitizeString(req.body?.targetLanguageName, 80) || 'Tamil (தமிழ்)';
+      const mode = sanitizeString(req.body?.mode, 32) || 'translate';
+      const domainHint = sanitizeString(req.body?.domainHint, 200) || 'AI Engineering and Computer Science education';
+
+      if (content === undefined || content === null) {
+        res.status(400).json({ error: 'Content is required for translation.' });
+        return;
+      }
+
+      const promptText = `You are a professional localization and bilingual translation engine for AI Engineering & Computer Science educational content.
+Target Language: ${targetLanguageName} (${targetLanguageCode})
+Translation Mode: ${mode} (options: "translate" = translate fully into target language while retaining technical programming terms in English or transliterated alongside; "bilingual" = format as bilingual side-by-side or paired explanations where English technical terms are paired with natural ${targetLanguageName} explanations).
+Domain Hint: ${domainHint}
+
+Content to translate (can be string or JSON object structure):
+${typeof content === 'string' ? content : JSON.stringify(content, null, 2)}
+
+Strict Rules:
+1. Preserve exact structure (if input is a JSON object with specific keys, return a JSON object with the exact same keys and translated string values).
+2. If input is a plain string, return the translated string.
+3. Keep programming syntax, variable names, code blocks, and markdown formatting intact.`;
+
+      const result = await generateStructuredAI<Record<string, unknown>>({
+        promptText,
+        timeoutMs: 45000,
+        executionMode: 'auto',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            translated: {
+              type: Type.STRING,
+              description: 'The translated string or JSON stringified representation if object',
+            },
+          },
+          required: ['translated'],
+        },
+        jsonFieldGuide: `{
+  "translated": "string (translated content or JSON string if structured object)"
+}`,
+      });
+
+      let translatedVal: unknown = result.data.translated;
+      if (typeof content === 'object' && content !== null) {
+        try {
+          if (typeof translatedVal === 'string') {
+            translatedVal = JSON.parse(translatedVal);
+          }
+        } catch {
+          translatedVal = result.data.translated;
+        }
+      }
+
+      res.json({
+        translated: translatedVal,
+        cached: false,
+        provider: result.provider,
+        fallbackUsed: result.fallbackUsed,
+      });
+    } catch (err: unknown) {
+      handleAIRouteError(res, err, 'Translation failed');
+    }
+  });
+
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));

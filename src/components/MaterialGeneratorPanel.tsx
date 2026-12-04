@@ -1,32 +1,28 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
-  BookOpen,
-  FileText,
   Download,
   Copy,
   Check,
   RefreshCw,
   Plus,
   Save,
-  Trash2,
-  ChevronRight,
   Layers,
-  Sliders,
-  Edit3,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LANGUAGE_MAP, SUPPORTED_LANGUAGES } from '../i18n/languages';
 import {
   ALL_LESSONS,
   CURRICULUM_PHASES,
-  LESSON_MAP,
-  PHASE_MAP,
 } from '../data/curriculum';
+import { UNIVERSE_CATALOG } from '../data/universe/catalogIndex';
+import { UNIVERSE_DOMAIN_MAP } from '../data/universe/domains';
 import { buildGroundedKnowledgeBundle } from '../utils/knowledgeAggregator';
 import { generateStudyMaterial } from '../services/geminiClient';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { PdfExportModal } from './PdfExportModal';
-import { MaterialDepth, MaterialScope, StudyMaterialRecord } from '../types/academy';
+import { MaterialDepth, MaterialScope } from '../types/academy';
 
 const MATERIAL_TYPES = [
   { id: 'complete_study_notes', title: 'Complete Study Notes', desc: 'Full comprehensive study guide with theory, examples, and code.' },
@@ -60,11 +56,12 @@ export const MaterialGeneratorPanel: React.FC<{
     notes,
     studyMaterials,
     saveMaterialRecord,
-    editMaterialRecord,
     removeMaterialRecord,
     saveNoteRecord,
     notify,
   } = useAcademy();
+
+  const { language: uiLanguage, learningMode, t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<'generator' | 'library' | 'preview'>('generator');
 
@@ -76,8 +73,22 @@ export const MaterialGeneratorPanel: React.FC<{
     initialTypes && initialTypes.length > 0 ? initialTypes : ['complete_study_notes']
   );
   const [depth, setDepth] = useState<MaterialDepth>('standard');
-  const [language, setLanguage] = useState('English');
-  const [outputFormat, setOutputFormat] = useState('Structured Markdown');
+
+  // 'bilingual_en_ta' or any SupportedLanguageCode
+  const [outputLangOption, setOutputLangOption] = useState<string>(() =>
+    learningMode === 'bilingual' ? 'bilingual_en_ta' : uiLanguage || 'en-US'
+  );
+
+  // Sync default output language option if user flips global learning mode before generating
+  useEffect(() => {
+    if (learningMode === 'bilingual') {
+      setOutputLangOption('bilingual_en_ta');
+    } else if (uiLanguage) {
+      setOutputLangOption(uiLanguage);
+    }
+  }, [uiLanguage, learningMode]);
+
+  const outputFormat = 'Structured Markdown';
   const [customPrompt, setCustomPrompt] = useState('');
 
   // Toggles
@@ -85,7 +96,7 @@ export const MaterialGeneratorPanel: React.FC<{
   const [includeExamples, setIncludeExamples] = useState(true);
   const [includePractice, setIncludePractice] = useState(true);
   const [includeAnswers, setIncludeAnswers] = useState(true);
-  const [includeDiagrams, setIncludeDiagrams] = useState(true);
+  const includeDiagrams = true;
 
   const [generating, setGenerating] = useState(false);
   const [currentMaterial, setCurrentMaterial] = useState<{
@@ -107,9 +118,25 @@ export const MaterialGeneratorPanel: React.FC<{
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const resolvedLanguagePayload = useMemo(() => {
+    if (outputLangOption === 'bilingual_en_ta') {
+      return {
+        language: 'English + தமிழ் (Bilingual)',
+        languageCode: 'ta-IN',
+        learningLanguageMode: 'bilingual' as const,
+      };
+    }
+    const meta = LANGUAGE_MAP[outputLangOption as keyof typeof LANGUAGE_MAP] || LANGUAGE_MAP['en-US'];
+    return {
+      language: meta.englishName,
+      languageCode: meta.code,
+      learningLanguageMode: meta.code === 'ta-IN' ? ('tamil_only' as const) : ('english_only' as const),
+    };
+  }, [outputLangOption]);
+
   const handleToggleType = (id: string) => {
     setSelectedTypes((prev) =>
-      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((tp) => tp !== id) : [...prev, id]
     );
   };
 
@@ -131,7 +158,9 @@ export const MaterialGeneratorPanel: React.FC<{
         scope,
         materialTypes: selectedTypes,
         depth,
-        language,
+        language: resolvedLanguagePayload.language,
+        languageCode: resolvedLanguagePayload.languageCode,
+        learningLanguageMode: resolvedLanguagePayload.learningLanguageMode,
         outputFormat,
         groundedContextText: bundle.rawMarkdownText,
         customPrompt: customizationPrompt,
@@ -167,7 +196,7 @@ export const MaterialGeneratorPanel: React.FC<{
         materialTypes: selectedTypes,
         difficulty: depth,
         depth,
-        language,
+        language: resolvedLanguagePayload.language,
         outputFormat,
         contentMarkdown: currentMaterial.markdown,
         originalMarkdown: currentMaterial.originalMarkdown,
@@ -187,6 +216,7 @@ export const MaterialGeneratorPanel: React.FC<{
       content: currentMaterial.markdown,
       sourceType: 'generated_material',
       tags: ['Study Material', scope],
+      languageCode: resolvedLanguagePayload.languageCode,
     });
   };
 
@@ -203,7 +233,9 @@ export const MaterialGeneratorPanel: React.FC<{
         scope,
         materialTypes: selectedTypes,
         depth,
-        language,
+        language: resolvedLanguagePayload.language,
+        languageCode: resolvedLanguagePayload.languageCode,
+        learningLanguageMode: resolvedLanguagePayload.learningLanguageMode,
         outputFormat,
         groundedContextText: currentMaterial.markdown,
         customPrompt: promptText,
@@ -234,7 +266,7 @@ export const MaterialGeneratorPanel: React.FC<{
       await navigator.clipboard.writeText(currentMaterial.markdown);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      notify('Markdown copied to clipboard.', 'success');
+      notify(t('common.copied'), 'success');
     } catch {
       // Blocked
     }
@@ -243,52 +275,58 @@ export const MaterialGeneratorPanel: React.FC<{
   return (
     <div className="space-y-6">
       {/* Mode Navigation Header */}
-      <div className="glass-panel-elevated rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel-elevated rounded-3xl p-6 sm:p-7 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-display font-bold text-white flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-display font-bold text-white flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-sky-400" />
-            Smart AI Material Generator & Study Studio
+            {t('materials.title')}
           </h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Dynamically assemble and generate publication-grade study guides, summaries, exam prep, and question banks from the entire academy.
-          </p>
+          <p className="text-sm text-slate-400 mt-0.5">{t('materials.subtitle')}</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('generator')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'generator'
-                ? 'bg-sky-500/20 border-sky-500/40 text-sky-200'
-                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                ? 'glass-card-interactive text-white'
+                : 'glass-subpanel text-slate-400 hover:text-white'
             }`}
+            style={
+              activeTab === 'generator'
+                ? {
+                    backgroundColor: 'color-mix(in srgb, var(--theme-accent) 18%, transparent)',
+                    borderColor: 'color-mix(in srgb, var(--theme-accent) 42%, transparent)',
+                  }
+                : undefined
+            }
           >
-            Generator
+            {t('materials.tabGenerate')}
           </button>
           {currentMaterial && (
             <button
               type="button"
               onClick={() => setActiveTab('preview')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'preview'
                   ? 'bg-violet-500/20 border-violet-500/40 text-violet-200'
-                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  : 'glass-subpanel text-slate-400 hover:text-white'
               }`}
             >
-              Current Material
+              {t('materials.tabPreview')}
             </button>
           )}
           <button
             type="button"
             onClick={() => setActiveTab('library')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'library'
                 ? 'bg-amber-500/20 border-amber-500/40 text-amber-200'
-                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                : 'glass-subpanel text-slate-400 hover:text-white'
             }`}
           >
-            Saved Library ({studyMaterials.length})
+            {t('materials.tabLibrary')} ({studyMaterials.length})
           </button>
         </div>
       </div>
@@ -296,26 +334,28 @@ export const MaterialGeneratorPanel: React.FC<{
       {activeTab === 'generator' && (
         <form onSubmit={handleGenerate} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Config Panel */}
-          <div className="lg:col-span-5 glass-panel rounded-2xl p-6 space-y-5 h-fit">
+          <div className="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-5 h-fit">
             <h2 className="text-base font-display font-semibold text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-sky-400" />
-              Information Scope & Target
+              {t('materials.scopeLabel')}
             </h2>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300">Content Scope</label>
+              <label className="text-xs font-medium text-slate-300">{t('materials.scopeLabel')}</label>
               <select
                 value={scope}
                 onChange={(e) => {
                   const s = e.target.value as MaterialScope;
                   setScope(s);
                   if (s === 'lesson' && ALL_LESSONS[0]) setTargetId(ALL_LESSONS[0].id);
+                  else if (s === 'topics' && UNIVERSE_CATALOG[0]) setTargetId(UNIVERSE_CATALOG[0].id);
                   else if (s === 'phase' && CURRICULUM_PHASES[0]) setTargetId(CURRICULUM_PHASES[0].id);
                   else if (s === 'module' && CURRICULUM_PHASES[0]?.modules[0]) setTargetId(CURRICULUM_PHASES[0].modules[0].id);
                 }}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+                className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm"
               >
                 <option value="lesson">Single Lesson / Topic</option>
+                <option value="topics">Technology Universe / Future Tech</option>
                 <option value="module">Entire Curriculum Module</option>
                 <option value="phase">Entire Phase / Month</option>
                 <option value="roadmap">Full Roadmap Summary</option>
@@ -323,13 +363,30 @@ export const MaterialGeneratorPanel: React.FC<{
               </select>
             </div>
 
-            {scope === 'lesson' && (
+            {scope === 'topics' && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Select Lesson</label>
+                <label className="text-xs font-medium text-slate-300">{t('materials.targetLabel')}</label>
                 <select
                   value={targetId}
                   onChange={(e) => setTargetId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+                  className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm"
+                >
+                  {UNIVERSE_CATALOG.map((tech) => (
+                    <option key={tech.id} value={tech.id}>
+                      {tech.title} ({UNIVERSE_DOMAIN_MAP[tech.domainId]?.title})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {scope === 'lesson' && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-300">{t('materials.targetLabel')}</label>
+                <select
+                  value={targetId}
+                  onChange={(e) => setTargetId(e.target.value)}
+                  className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm"
                 >
                   {ALL_LESSONS.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -342,11 +399,11 @@ export const MaterialGeneratorPanel: React.FC<{
 
             {scope === 'module' && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Select Module</label>
+                <label className="text-xs font-medium text-slate-300">{t('materials.targetLabel')}</label>
                 <select
                   value={targetId}
                   onChange={(e) => setTargetId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+                  className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm"
                 >
                   {CURRICULUM_PHASES.flatMap((p) => p.modules).map((m) => (
                     <option key={m.id} value={m.id}>
@@ -359,11 +416,11 @@ export const MaterialGeneratorPanel: React.FC<{
 
             {scope === 'phase' && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Select Phase</label>
+                <label className="text-xs font-medium text-slate-300">{t('materials.targetLabel')}</label>
                 <select
                   value={targetId}
                   onChange={(e) => setTargetId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white"
+                  className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm"
                 >
                   {CURRICULUM_PHASES.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -374,13 +431,13 @@ export const MaterialGeneratorPanel: React.FC<{
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--theme-border)]">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Depth</label>
+                <label className="text-xs font-medium text-slate-300">{t('materials.depthLabel')}</label>
                 <select
                   value={depth}
                   onChange={(e) => setDepth(e.target.value as MaterialDepth)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl glass-input px-3 py-2 text-xs"
                 >
                   <option value="quick">Quick (Condensed)</option>
                   <option value="standard">Standard</option>
@@ -390,28 +447,47 @@ export const MaterialGeneratorPanel: React.FC<{
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Language</label>
-                <input
-                  type="text"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white"
-                />
+                <label className="text-xs font-medium text-slate-300">{t('materials.outputLangLabel')}</label>
+                <select
+                  value={outputLangOption}
+                  onChange={(e) => setOutputLangOption(e.target.value)}
+                  className="w-full rounded-xl glass-input px-3 py-2 text-xs"
+                >
+                  <option value="bilingual_en_ta">{t('tutor.bilingualReply')}</option>
+                  <optgroup label={t('settings.primaryLanguages')}>
+                    <option value="en-US">English (English)</option>
+                    <option value="ta-IN">தமிழ் (Tamil)</option>
+                  </optgroup>
+                  <optgroup label={t('settings.indianLanguages')}>
+                    {SUPPORTED_LANGUAGES.filter((l) => l.group === 'indian').map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.nativeName} ({l.englishName})
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t('settings.globalLanguages')}>
+                    {SUPPORTED_LANGUAGES.filter((l) => l.group === 'global').map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.nativeName} ({l.englishName})
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <label className="text-xs font-medium text-slate-300">Custom Focus / Instructions</label>
+            <div className="space-y-2 pt-2 border-t border-[var(--theme-border)]">
+              <label className="text-xs font-medium text-slate-300">{t('materials.customPromptLabel')}</label>
               <textarea
                 rows={3}
                 value={customPrompt}
                 onChange={(e) => setCustomPrompt(e.target.value)}
                 placeholder="E.g., Emphasize transformer attention math and common debugging pitfalls..."
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+                className="w-full rounded-xl glass-input p-3 text-xs placeholder-slate-500"
               />
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="space-y-2 pt-2 border-t border-[var(--theme-border)]">
               <label className="text-xs font-medium text-slate-300">Inclusion Toggles</label>
               <div className="grid grid-cols-2 gap-2 text-xs text-slate-300">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -428,7 +504,7 @@ export const MaterialGeneratorPanel: React.FC<{
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={includeAnswers} onChange={(e) => setIncludeAnswers(e.target.checked)} className="rounded bg-slate-950 border-slate-800 text-sky-500" />
-                  Q&A Answers
+                  Q&amp;A Answers
                 </label>
               </div>
             </div>
@@ -436,31 +512,35 @@ export const MaterialGeneratorPanel: React.FC<{
             <button
               type="submit"
               disabled={generating || selectedTypes.length === 0}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors cursor-pointer"
+              className="theme-btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl disabled:opacity-50 font-semibold text-sm transition-all cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              {generating ? 'Synthesizing Material...' : 'Generate Study Material'}
+              {generating ? t('materials.generatingBtn') : t('materials.generateBtn')}
             </button>
           </div>
 
-          {/* Right Material Types Selection Grid */}
-          <div className="lg:col-span-7 glass-panel rounded-2xl p-6 space-y-4">
+          {/* Right Material Types Selector */}
+          <div className="lg:col-span-7 glass-panel rounded-3xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-display font-semibold text-white">Select Material Types</h2>
-                <p className="text-xs text-slate-400">Choose one or more formats to compile into your study guide.</p>
+                <h2 className="text-base font-display font-semibold text-white">
+                  {t('materials.typesLabel')}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Choose one or more formats to compile into your study guide.
+                </p>
               </div>
               <span className="text-xs font-mono text-sky-400">{selectedTypes.length} selected</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto pr-1">
-              {MATERIAL_TYPES.map((t) => {
-                const selected = selectedTypes.includes(t.id);
+              {MATERIAL_TYPES.map((tp) => {
+                const selected = selectedTypes.includes(tp.id);
                 return (
                   <button
-                    key={t.id}
+                    key={tp.id}
                     type="button"
-                    onClick={() => handleToggleType(t.id)}
+                    onClick={() => handleToggleType(tp.id)}
                     className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-colors cursor-pointer ${
                       selected
                         ? 'bg-sky-500/15 border-sky-500/50 text-white'
@@ -471,8 +551,8 @@ export const MaterialGeneratorPanel: React.FC<{
                       {selected && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white truncate">{t.title}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{t.desc}</div>
+                      <div className="text-xs font-semibold text-white truncate">{tp.title}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{tp.desc}</div>
                     </div>
                   </button>
                 );
@@ -491,14 +571,14 @@ export const MaterialGeneratorPanel: React.FC<{
                 <h2 className="text-lg font-display font-bold text-white">{currentMaterial.title}</h2>
                 <p className="text-xs text-slate-400 mt-0.5">{currentMaterial.subtitle}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopy}
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t('common.copied') : t('common.copy')}
                 </button>
                 <button
                   type="button"
@@ -506,7 +586,7 @@ export const MaterialGeneratorPanel: React.FC<{
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-500/40 text-xs font-medium text-sky-200 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  Save to Library
+                  {t('materials.saveLibraryBtn')}
                 </button>
                 <button
                   type="button"
@@ -514,7 +594,7 @@ export const MaterialGeneratorPanel: React.FC<{
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-violet-500/25 hover:bg-violet-500/35 border border-violet-500/40 text-xs font-medium text-violet-200 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Save as Note
+                  {t('materials.saveNoteBtn')}
                 </button>
                 <button
                   type="button"
@@ -522,7 +602,7 @@ export const MaterialGeneratorPanel: React.FC<{
                   className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Export PDF
+                  {t('materials.exportPdfBtn')}
                 </button>
               </div>
             </div>
@@ -576,7 +656,7 @@ export const MaterialGeneratorPanel: React.FC<{
                 onClick={handleRegenerateSection}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-xs cursor-pointer"
               >
-                {regeneratingSection ? 'Regenerating Section...' : 'Regenerate Section'}
+                {regeneratingSection ? t('common.processing') : 'Regenerate Section'}
               </button>
             </div>
 
@@ -598,11 +678,11 @@ export const MaterialGeneratorPanel: React.FC<{
       {activeTab === 'library' && (
         <div className="glass-panel rounded-2xl p-6 space-y-4">
           <h2 className="text-base font-display font-semibold text-white">
-            Saved Study Materials ({studyMaterials.length})
+            {t('materials.tabLibrary')} ({studyMaterials.length})
           </h2>
           {studyMaterials.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">
-              No saved study materials yet. Generate materials using the Generator tab above and click "Save to Library".
+              {t('materials.subtitle')}
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -610,7 +690,7 @@ export const MaterialGeneratorPanel: React.FC<{
                 <div key={mat.id} className="rounded-xl bg-slate-900/80 border border-slate-800 p-5 space-y-3 flex flex-col justify-between">
                   <div className="space-y-1">
                     <div className="text-[11px] font-mono uppercase text-sky-400">
-                      {mat.scope} · {mat.depth}
+                      {mat.scope} · {mat.depth} {mat.language ? `· ${mat.language}` : ''}
                     </div>
                     <h3 className="text-sm font-semibold text-white line-clamp-2">{mat.title}</h3>
                     <p className="text-xs text-slate-400 line-clamp-2">{mat.subtitle || mat.contentMarkdown.slice(0, 100)}</p>
@@ -632,14 +712,14 @@ export const MaterialGeneratorPanel: React.FC<{
                       }}
                       className="text-xs text-sky-400 hover:text-sky-300 cursor-pointer"
                     >
-                      Open & View
+                      {t('common.open')}
                     </button>
                     <button
                       type="button"
                       onClick={() => removeMaterialRecord(mat.id)}
                       className="text-xs text-slate-500 hover:text-rose-400 cursor-pointer"
                     >
-                      Delete
+                      {t('common.delete')}
                     </button>
                   </div>
                 </div>
