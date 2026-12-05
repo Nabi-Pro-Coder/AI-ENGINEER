@@ -190,11 +190,10 @@ export const SkillMapView: React.FC = () => {
         <div>
           <h1 className="text-xl font-display font-bold text-white flex items-center gap-2">
             <Network className="w-5 h-5 text-violet-400" />
-            28-Skill AI Engineering Knowledge Graph
+            {t('skillMap.title')}
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Composite competency across lessons (40%), quizzes (30%), coding challenges (20%), and
-            projects (10%) with prerequisite unlocking.
+            {t('skillMap.subtitle')}
           </p>
         </div>
 
@@ -203,19 +202,19 @@ export const SkillMapView: React.FC = () => {
             <div className="text-lg font-display font-bold text-emerald-400 tabular-nums">
               {derivedStats.masteredSkills.length}/{derivedStats.skills.length}
             </div>
-            <div className="text-[11px] text-slate-400">Completed / Mastered</div>
+            <div className="text-[11px] text-slate-400">{t('skillMap.completedMastered')}</div>
           </div>
           <div>
             <div className="text-lg font-display font-bold text-amber-300 tabular-nums">
               {derivedStats.weakSkills.length}
             </div>
-            <div className="text-[11px] text-slate-400">Weak Skills</div>
+            <div className="text-[11px] text-slate-400">{t('skillMap.weakSkills')}</div>
           </div>
           <div>
             <div className="text-lg font-display font-bold text-sky-300 tabular-nums">
               {derivedStats.missingPrerequisites.length}
             </div>
-            <div className="text-[11px] text-slate-400">Prerequisite Gaps</div>
+            <div className="text-[11px] text-slate-400">{t('skillMap.prereqGaps')}</div>
           </div>
         </div>
       </div>
@@ -350,7 +349,7 @@ export const SkillMapView: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Practice with AI Tutor
+              {t('skillMap.practiceTutor')}
             </button>
 
             <button
@@ -359,7 +358,7 @@ export const SkillMapView: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Target className="w-3.5 h-3.5 text-sky-400" />
-              Quiz in Training Center
+              {t('skillMap.quizTraining')}
             </button>
           </div>
         </div>
@@ -506,15 +505,15 @@ export const SkillMapView: React.FC = () => {
       <div className="glass-panel rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-display font-semibold text-white">
-            All 28 Skills Proficiency Distribution
+            {t('skillMap.proficiencyTitle')}
           </h2>
           <div className="flex items-center gap-1">
             {(
               [
-                { id: 'all', label: 'All (28)' },
-                { id: 'unlocked', label: 'Active' },
-                { id: 'weak', label: 'Weak' },
-                { id: 'mastered', label: 'Mastered' },
+                { id: 'all', label: t('skillMap.filterAll') },
+                { id: 'unlocked', label: t('skillMap.filterActive') },
+                { id: 'weak', label: t('skillMap.filterWeak') },
+                { id: 'mastered', label: t('skillMap.filterMastered') },
               ] as const
             ).map((f) => (
               <button

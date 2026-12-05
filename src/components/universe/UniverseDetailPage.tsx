@@ -34,6 +34,8 @@ import {
 } from '../../services/geminiClient';
 import { UniverseTechnology } from '../../types/academy';
 import { useAcademy } from '../../context/AcademyContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { BilingualLearningBar } from '../BilingualLearningBar';
 import { MarkdownRenderer } from '../MarkdownRenderer';
 import { UniverseLabsPanel } from './UniverseLabsPanel';
 
@@ -67,6 +69,7 @@ export const UniverseDetailPage: React.FC<{
     learnerMemory,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<DetailTabId>('overview');
   const [selectedStageIdx, setSelectedStageIdx] = useState(0);
@@ -95,6 +98,18 @@ export const UniverseDetailPage: React.FC<{
     provider?: string;
   } | null>(null);
   const [assistantError, setAssistantError] = useState<string | null>(null);
+  const [translatedOverview, setTranslatedOverview] = useState<{
+    techId: string;
+    data: {
+      simpleExplanation: string;
+      technicalDefinition: string;
+      howItWorks: string;
+      historyAndEvolution: string;
+      whyItMatters: string;
+    };
+    mode: 'translate' | 'bilingual';
+    fromCache: boolean;
+  } | null>(null);
 
   const progress = futureTechProgress[tech.id];
   const completedStageIds = progress?.completedLessonIds || [];
@@ -201,14 +216,14 @@ export const UniverseDetailPage: React.FC<{
   const currentStage = tech.learningStages[selectedStageIdx] || tech.learningStages[0];
 
   const TABS: { id: DetailTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'overview', label: 'Overview & History', icon: BookOpen },
-    { id: 'architecture', label: 'Architecture & Stack', icon: Layers },
-    { id: 'curriculum', label: `9-Stage Path (${completedStageIds.length}/${tech.learningStages.length})`, icon: ClipboardCheck },
-    { id: 'lab', label: 'Engineering Lab', icon: FlaskConical },
-    { id: 'projects', label: `Projects (${tech.projects.length})`, icon: FolderKanban },
-    { id: 'research', label: 'Papers, Docs & Notes', icon: FileText },
-    { id: 'quiz', label: 'Assessment', icon: CheckCircle2 },
-    { id: 'assistant', label: 'AI Assistant', icon: Bot },
+    { id: 'overview', label: t('universe.tabOverview'), icon: BookOpen },
+    { id: 'architecture', label: t('universe.tabArchitecture'), icon: Layers },
+    { id: 'curriculum', label: t('universe.tabCurriculum', { done: completedStageIds.length, total: tech.learningStages.length }), icon: ClipboardCheck },
+    { id: 'lab', label: t('universe.tabLab'), icon: FlaskConical },
+    { id: 'projects', label: t('universe.tabProjects', { count: tech.projects.length }), icon: FolderKanban },
+    { id: 'research', label: t('universe.tabResearch'), icon: FileText },
+    { id: 'quiz', label: t('universe.tabQuiz'), icon: CheckCircle2 },
+    { id: 'assistant', label: t('universe.tabAssistant'), icon: Bot },
   ];
 
   return (
@@ -222,7 +237,7 @@ export const UniverseDetailPage: React.FC<{
             className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Technology Universe</span>
+            <span>{t('universe.backToUniverse')}</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -234,7 +249,7 @@ export const UniverseDetailPage: React.FC<{
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-subpanel text-xs text-sky-300 hover:text-white cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${enriching ? 'animate-spin' : ''}`} />
-                <span>{enriching ? 'Enriching via Live APIs...' : 'Deep-Enrich Live'}</span>
+                <span>{enriching ? t('universe.enrichingLive') : t('universe.deepEnrichLive')}</span>
               </button>
             )}
 
@@ -259,7 +274,7 @@ export const UniverseDetailPage: React.FC<{
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-subpanel text-xs text-slate-200 hover:text-white cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Save Guide to Notes</span>
+              <span>{t('universe.saveGuideNotes')}</span>
             </button>
 
             <button
@@ -308,20 +323,20 @@ export const UniverseDetailPage: React.FC<{
 
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--theme-border)]">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const active = activeTab === t.id;
+          {TABS.map((tabItem) => {
+            const Icon = tabItem.icon;
+            const active = activeTab === tabItem.id;
             return (
               <button
-                key={t.id}
+                key={tabItem.id}
                 type="button"
-                onClick={() => setActiveTab(t.id)}
+                onClick={() => setActiveTab(tabItem.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
                   active ? 'theme-btn-primary shadow-md' : 'glass-subpanel text-slate-300 hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{t.label}</span>
+                <span>{tabItem.label}</span>
               </button>
             );
           })}
@@ -330,54 +345,94 @@ export const UniverseDetailPage: React.FC<{
 
       {/* TAB 1: OVERVIEW & HISTORY */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 space-y-4">
-            <div className="glass-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 className="text-xs font-mono uppercase tracking-wider text-sky-300 mb-1.5">
-                  Simple Explanation
-                </h3>
-                <p className="text-sm text-slate-200 leading-relaxed">{tech.simpleExplanation}</p>
+        <div className="space-y-4">
+          <BilingualLearningBar
+            cacheId={`universe_overview_${tech.id}`}
+            domainHint={`${tech.title} (${domain?.title || tech.domainId})`}
+            sourcePayload={{
+              simpleExplanation: tech.simpleExplanation,
+              technicalDefinition: tech.technicalDefinition,
+              howItWorks: tech.howItWorks,
+              historyAndEvolution: tech.historyAndEvolution,
+              whyItMatters: tech.whyItMatters,
+            }}
+            isTranslated={translatedOverview?.techId === tech.id}
+            translatedMode={translatedOverview?.techId === tech.id ? translatedOverview.mode : null}
+            fromCache={translatedOverview?.techId === tech.id ? translatedOverview.fromCache : false}
+            onTranslated={(data, mode, fromCache) =>
+              setTranslatedOverview({ techId: tech.id, data, mode, fromCache })
+            }
+            onShowOriginal={() => setTranslatedOverview(null)}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-8 space-y-4">
+              <div className="glass-panel rounded-2xl p-5 space-y-4">
+                <div>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-sky-300 mb-1.5">
+                    {t('universe.simpleExplanation')}
+                  </h3>
+                  <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                    {translatedOverview?.techId === tech.id
+                      ? translatedOverview.data.simpleExplanation
+                      : tech.simpleExplanation}
+                  </p>
+                </div>
+                <div className="border-t border-[var(--theme-border)] pt-4">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-violet-300 mb-1.5">
+                    {t('universe.technicalDefinition')}
+                  </h3>
+                  <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                    {translatedOverview?.techId === tech.id
+                      ? translatedOverview.data.technicalDefinition
+                      : tech.technicalDefinition}
+                  </p>
+                </div>
+                <div className="border-t border-[var(--theme-border)] pt-4">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-300 mb-1.5">
+                    {t('universe.howItWorks')}
+                  </h3>
+                  <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                    {translatedOverview?.techId === tech.id
+                      ? translatedOverview.data.howItWorks
+                      : tech.howItWorks}
+                  </p>
+                </div>
+                <div className="border-t border-[var(--theme-border)] pt-4">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-amber-300 mb-1.5">
+                    {t('universe.historyEvolution')}
+                  </h3>
+                  <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
+                    {translatedOverview?.techId === tech.id
+                      ? translatedOverview.data.historyAndEvolution
+                      : tech.historyAndEvolution}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-2">{tech.maturitySummary}</p>
+                </div>
               </div>
-              <div className="border-t border-[var(--theme-border)] pt-4">
-                <h3 className="text-xs font-mono uppercase tracking-wider text-violet-300 mb-1.5">
-                  Technical Definition
-                </h3>
-                <p className="text-sm text-slate-200 leading-relaxed">{tech.technicalDefinition}</p>
-              </div>
-              <div className="border-t border-[var(--theme-border)] pt-4">
-                <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-300 mb-1.5">
-                  How It Works Internally
-                </h3>
-                <p className="text-sm text-slate-200 leading-relaxed">{tech.howItWorks}</p>
-              </div>
-              <div className="border-t border-[var(--theme-border)] pt-4">
-                <h3 className="text-xs font-mono uppercase tracking-wider text-amber-300 mb-1.5">
-                  History, Evolution & Maturity
-                </h3>
-                <p className="text-sm text-slate-300 leading-relaxed">{tech.historyAndEvolution}</p>
-                <p className="text-xs text-slate-400 mt-2">{tech.maturitySummary}</p>
+
+              <div className="glass-panel rounded-2xl p-5 space-y-3">
+                <h3 className="text-sm font-display font-semibold text-white">Key Engineering Components</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {tech.importantComponents.map((c, idx) => (
+                    <div key={idx} className="glass-subpanel rounded-xl p-3.5 space-y-1">
+                      <div className="text-xs font-mono text-sky-300">{c.role}</div>
+                      <div className="text-sm font-semibold text-white">{c.name}</div>
+                      <p className="text-xs text-slate-300 leading-relaxed">{c.detail}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="glass-panel rounded-2xl p-5 space-y-3">
-              <h3 className="text-sm font-display font-semibold text-white">Key Engineering Components</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {tech.importantComponents.map((c, idx) => (
-                  <div key={idx} className="glass-subpanel rounded-xl p-3.5 space-y-1">
-                    <div className="text-xs font-mono text-sky-300">{c.role}</div>
-                    <div className="text-sm font-semibold text-white">{c.name}</div>
-                    <p className="text-xs text-slate-300 leading-relaxed">{c.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 space-y-4">
-            <div className="glass-panel rounded-2xl p-5 space-y-3">
-              <h3 className="text-sm font-display font-semibold text-white">Why It Matters</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">{tech.whyItMatters}</p>
+            <div className="lg:col-span-4 space-y-4">
+              <div className="glass-panel rounded-2xl p-5 space-y-3">
+                <h3 className="text-sm font-display font-semibold text-white">{t('universe.whyItMatters')}</h3>
+                <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                  {translatedOverview?.techId === tech.id
+                    ? translatedOverview.data.whyItMatters
+                    : tech.whyItMatters}
+                </p>
               <div className="border-t border-[var(--theme-border)] pt-3">
                 <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-1.5">Prerequisites</div>
                 <ul className="space-y-1 text-xs text-slate-200">
@@ -409,6 +464,7 @@ export const UniverseDetailPage: React.FC<{
                   </button>
                 ))}
               </div>
+            </div>
             </div>
           </div>
         </div>

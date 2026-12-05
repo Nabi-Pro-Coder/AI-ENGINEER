@@ -37,6 +37,8 @@ import {
   FutureTechAssistantResponse,
 } from '../../services/geminiClient';
 import { FutureTechnology } from '../../types/academy';
+import { useLanguage } from '../../context/LanguageContext';
+import { BilingualLearningBar } from '../BilingualLearningBar';
 import { MarkdownRenderer } from '../MarkdownRenderer';
 import { FutureTechPlaygrounds } from './FutureTechPlaygrounds';
 
@@ -65,6 +67,7 @@ export const FutureTechDetailPage: React.FC<{
     openTutorWithPrompt,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
@@ -97,6 +100,12 @@ export const FutureTechDetailPage: React.FC<{
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResponse, setAiResponse] = useState<FutureTechAssistantResponse | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [translatedOverview, setTranslatedOverview] = useState<{
+    techId: string;
+    data: { whatItIs: string; whyItMatters: string; howItWorks: string };
+    mode: 'translate' | 'bilingual';
+    fromCache: boolean;
+  } | null>(null);
 
   const category = FUTURE_TECH_CATEGORY_MAP[tech.categoryId];
   const radarMeta = RADAR_CLASSIFICATIONS.find((r) => r.id === tech.radarClassification);
@@ -179,11 +188,11 @@ export const FutureTechDetailPage: React.FC<{
   };
 
   const tabs: { id: DetailTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'overview', label: 'Overview & Architecture', icon: Layers },
-    { id: 'lessons', label: 'Lessons, Code & Docs', icon: BookOpen },
-    { id: 'playground', label: 'Interactive Playground', icon: PlayCircle },
-    { id: 'projects', label: 'Project Builder', icon: FolderGit2 },
-    { id: 'assessment_ai', label: 'Assessment & AI Mentor', icon: GraduationCap },
+    { id: 'overview', label: t('futureTech.tabOverview'), icon: Layers },
+    { id: 'lessons', label: t('futureTech.tabLessons'), icon: BookOpen },
+    { id: 'playground', label: t('futureTech.tabPlayground'), icon: PlayCircle },
+    { id: 'projects', label: t('futureTech.tabProjectBuilder'), icon: FolderGit2 },
+    { id: 'assessment_ai', label: t('futureTech.tabAssessmentAi'), icon: GraduationCap },
   ];
 
   const quizCorrectCount = tech.assessment.reduce(
@@ -202,7 +211,7 @@ export const FutureTechDetailPage: React.FC<{
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Future Technologies Hub</span>
+            <span>{t('futureTech.backToHub')}</span>
           </button>
 
           <div className="text-[11px] font-mono text-slate-400 tabular-nums">
@@ -275,18 +284,53 @@ export const FutureTechDetailPage: React.FC<{
       {/* TAB 1: OVERVIEW & ARCHITECTURE */}
       {activeTab === 'overview' && (
         <div className="space-y-5">
+          <BilingualLearningBar
+            cacheId={`future_tech_overview_${tech.id}`}
+            domainHint={`${tech.title} (${category?.title || 'Future Tech'})`}
+            sourcePayload={{
+              whatItIs: tech.whatItIs,
+              whyItMatters: tech.whyItMatters,
+              howItWorks: tech.howItWorks,
+            }}
+            isTranslated={translatedOverview?.techId === tech.id}
+            translatedMode={translatedOverview?.techId === tech.id ? translatedOverview.mode : null}
+            fromCache={translatedOverview?.techId === tech.id ? translatedOverview.fromCache : false}
+            onTranslated={(data, mode, fromCache) =>
+              setTranslatedOverview({ techId: tech.id, data, mode, fromCache })
+            }
+            onShowOriginal={() => setTranslatedOverview(null)}
+          />
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="glass-panel rounded-2xl p-5 space-y-2">
-              <div className="text-xs font-mono uppercase tracking-wider text-sky-400">What It Is</div>
-              <p className="text-sm text-slate-200 leading-relaxed">{tech.whatItIs}</p>
+              <div className="text-xs font-mono uppercase tracking-wider text-sky-400">
+                {t('futureTech.whatItIs')}
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                {translatedOverview?.techId === tech.id
+                  ? translatedOverview.data.whatItIs
+                  : tech.whatItIs}
+              </p>
             </div>
             <div className="glass-panel rounded-2xl p-5 space-y-2">
-              <div className="text-xs font-mono uppercase tracking-wider text-emerald-400">Why It Matters</div>
-              <p className="text-sm text-slate-200 leading-relaxed">{tech.whyItMatters}</p>
+              <div className="text-xs font-mono uppercase tracking-wider text-emerald-400">
+                {t('futureTech.whyItMatters')}
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                {translatedOverview?.techId === tech.id
+                  ? translatedOverview.data.whyItMatters
+                  : tech.whyItMatters}
+              </p>
             </div>
             <div className="glass-panel rounded-2xl p-5 space-y-2">
-              <div className="text-xs font-mono uppercase tracking-wider text-violet-400">How It Works</div>
-              <p className="text-sm text-slate-200 leading-relaxed">{tech.howItWorks}</p>
+              <div className="text-xs font-mono uppercase tracking-wider text-violet-400">
+                {t('futureTech.howItWorks')}
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                {translatedOverview?.techId === tech.id
+                  ? translatedOverview.data.howItWorks
+                  : tech.howItWorks}
+              </p>
             </div>
           </div>
 

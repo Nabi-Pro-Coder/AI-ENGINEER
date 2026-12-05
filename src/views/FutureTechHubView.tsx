@@ -46,15 +46,15 @@ export const FutureTechHubView: React.FC = () => {
 
   const filteredTechs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return FUTURE_TECHNOLOGIES.filter((t) => {
-      if (selectedCategory !== 'all' && t.categoryId !== selectedCategory) return false;
-      if (radarFilter !== 'all' && t.radarClassification !== radarFilter) return false;
+    return FUTURE_TECHNOLOGIES.filter((techItem) => {
+      if (selectedCategory !== 'all' && techItem.categoryId !== selectedCategory) return false;
+      if (radarFilter !== 'all' && techItem.radarClassification !== radarFilter) return false;
       if (!q) return true;
       return (
-        t.title.toLowerCase().includes(q) ||
-        t.tagline.toLowerCase().includes(q) ||
-        t.whatItIs.toLowerCase().includes(q) ||
-        t.skillsGained.some((s) => s.toLowerCase().includes(q))
+        techItem.title.toLowerCase().includes(q) ||
+        techItem.tagline.toLowerCase().includes(q) ||
+        techItem.whatItIs.toLowerCase().includes(q) ||
+        techItem.skillsGained.some((s) => s.toLowerCase().includes(q))
       );
     });
   }, [selectedCategory, radarFilter, searchQuery]);
@@ -81,13 +81,13 @@ export const FutureTechHubView: React.FC = () => {
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-mono text-sky-400">
               <Orbit className="w-4 h-4" />
-              <span>12 Categories · {FUTURE_TECHNOLOGIES.length} Deep Technology Modules · 9 Live Playgrounds</span>
+              <span>{t('futureTech.heroBadge', { count: FUTURE_TECHNOLOGIES.length })}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-white tracking-tight">
-              Future Technologies Hub
+              {t('futureTech.title')}
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Master modern AI engineering frontiers—from ReAct Agents, MCP & A2A protocols, GraphRAG, and PagedAttention to GRPO post-training, C2PA governance, and JEPA research.
+              {t('futureTech.subtitle')}
             </p>
           </div>
 
@@ -97,7 +97,7 @@ export const FutureTechHubView: React.FC = () => {
               onClick={() => openMaterialGenerator({ scope: 'all_content', defaultTypes: ['detailed_learning_guide'] })}
               className="glass-subpanel px-4 py-2.5 rounded-xl text-xs font-medium text-white hover:border-white/25 cursor-pointer whitespace-nowrap shrink-0"
             >
-              Generate Study Guide
+              {t('futureTech.generateGuide')}
             </button>
             <button
               type="button"
@@ -105,7 +105,7 @@ export const FutureTechHubView: React.FC = () => {
               className="theme-btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Radar className="w-4 h-4" />
-              <span>Open Technology Radar</span>
+              <span>{t('futureTech.openRadar')}</span>
             </button>
           </div>
         </div>
@@ -113,31 +113,31 @@ export const FutureTechHubView: React.FC = () => {
         {/* Genuine Progress Metrics (Zero Fabricated Numbers) */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-[var(--theme-border)] z-10 relative tabular-nums">
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Explored</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('futureTech.explored')}</div>
             <div className="font-display font-bold text-lg text-white">
               {futureTechStats.exploredCount}/{futureTechStats.totalTechnologies}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Lessons Done</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('futureTech.lessonsDone')}</div>
             <div className="font-display font-bold text-lg text-sky-300">
               {futureTechStats.completedLessonsCount}/{futureTechStats.totalTechLessons}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Projects Built</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('futureTech.projectsBuilt')}</div>
             <div className="font-display font-bold text-lg text-emerald-300">
               {futureTechStats.completedProjectsCount}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Skills Earned</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('futureTech.skillsEarned')}</div>
             <div className="font-display font-bold text-lg text-violet-300">
               {futureTechStats.skillsAcquired.length}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Avg Assessment</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('futureTech.avgAssessment')}</div>
             <div className="font-display font-bold text-lg text-amber-300">
               {futureTechStats.averageAssessmentScore !== null ? `${futureTechStats.averageAssessmentScore}%` : '—'}
             </div>
@@ -148,10 +148,10 @@ export const FutureTechHubView: React.FC = () => {
         <div className="flex flex-wrap gap-2 pt-1 z-10 relative">
           {(
             [
-              { id: 'catalog', label: 'Catalog & 12 Categories', icon: Compass },
-              { id: 'radar', label: 'Technology Radar', icon: Radar },
-              { id: 'playgrounds', label: 'Interactive Playgrounds', icon: PlayCircle },
-              { id: 'progress', label: 'My Progress & Skills', icon: Award },
+              { id: 'catalog', label: t('futureTech.tabCatalog'), icon: Compass },
+              { id: 'radar', label: t('futureTech.tabRadar'), icon: Radar },
+              { id: 'playgrounds', label: t('futureTech.tabPlaygrounds'), icon: PlayCircle },
+              { id: 'progress', label: t('futureTech.tabProgress'), icon: Award },
             ] as const
           ).map((m) => {
             const Icon = m.icon;
@@ -194,7 +194,7 @@ export const FutureTechHubView: React.FC = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search technologies, protocols, skills, or architectures (e.g., MCP, GraphRAG, PagedAttention, GRPO)..."
+                placeholder={t('futureTech.searchPlaceholder')}
                 className="w-full glass-input rounded-xl pl-10 pr-4 py-2.5 text-xs text-white"
               />
             </div>
@@ -205,7 +205,7 @@ export const FutureTechHubView: React.FC = () => {
                 onChange={(e) => setRadarFilter(e.target.value as RadarClassification | 'all')}
                 className="glass-input rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
               >
-                <option value="all" className="bg-slate-900">All Radar Stages</option>
+                <option value="all" className="bg-slate-900">{t('futureTech.allRadarStages')}</option>
                 {RADAR_CLASSIFICATIONS.map((rc) => (
                   <option key={rc.id} value={rc.id} className="bg-slate-900">
                     {rc.label}
@@ -235,7 +235,7 @@ export const FutureTechHubView: React.FC = () => {
 
             {FUTURE_TECH_CATEGORIES.map((cat) => {
               const active = selectedCategory === cat.id;
-              const count = FUTURE_TECHNOLOGIES.filter((t) => t.categoryId === cat.id).length;
+              const count = FUTURE_TECHNOLOGIES.filter((techItem) => techItem.categoryId === cat.id).length;
               return (
                 <button
                   key={cat.id}

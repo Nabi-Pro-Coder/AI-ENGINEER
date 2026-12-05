@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { runCareerInterviewTurn } from '../services/geminiClient';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
@@ -51,6 +52,7 @@ export const CareerSimulatorView: React.FC = () => {
     saveInterviewRecord,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [selectedTrack, setSelectedTrack] = useState<string>('Python');
   const [difficulty, setDifficulty] = useState<string>('Junior / Entry-Level');
@@ -110,7 +112,7 @@ export const CareerSimulatorView: React.FC = () => {
         userAnswer: answer,
         resumeOrGithubText: portfolioContext.trim() || undefined,
         turnHistory: turns.map(
-          (t, i) => `Q${i + 1}: ${t.question}\nCandidate: ${t.userAnswer} (Tech ${t.technicalAccuracyScore}/100)`
+          (turnItem, i) => `Q${i + 1}: ${turnItem.question}\nCandidate: ${turnItem.userAnswer} (Tech ${turnItem.technicalAccuracyScore}/100)`
         ),
         learnerProfile: learnerProfileSummary,
       });
@@ -139,13 +141,13 @@ export const CareerSimulatorView: React.FC = () => {
     setSavingSession(true);
     try {
       const avgTech = Math.round(
-        turns.reduce((acc, t) => acc + t.technicalAccuracyScore, 0) / turns.length
+        turns.reduce((acc, turnItem) => acc + turnItem.technicalAccuracyScore, 0) / turns.length
       );
       const avgReason = Math.round(
-        turns.reduce((acc, t) => acc + t.reasoningScore, 0) / turns.length
+        turns.reduce((acc, turnItem) => acc + turnItem.reasoningScore, 0) / turns.length
       );
       const overall = Math.round((avgTech + avgReason) / 2);
-      const missing = Array.from(new Set(turns.flatMap((t) => t.missingKnowledge))).slice(0, 8);
+      const missing = Array.from(new Set(turns.flatMap((turnItem) => turnItem.missingKnowledge))).slice(0, 8);
       const lastTurn = turns[turns.length - 1];
 
       await saveInterviewRecord({
@@ -179,7 +181,7 @@ export const CareerSimulatorView: React.FC = () => {
           <div>
             <h1 className="text-xl font-display font-bold text-white flex items-center gap-2">
               <Briefcase className="w-5 h-5 text-cyan-400" />
-              AI Engineering Career Simulator & Readiness Center
+              {t('career.title')}
             </h1>
             <p className="text-sm text-slate-400 mt-1">{cr.honestSummary}</p>
           </div>
@@ -195,12 +197,12 @@ export const CareerSimulatorView: React.FC = () => {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: 'Curriculum Coverage', val: `${cr.curriculumCoverage}%`, pct: cr.curriculumCoverage },
-            { label: 'Coding Execution', val: `${cr.codingCompetency}%`, pct: cr.codingCompetency },
-            { label: 'Shipped Portfolio', val: `${cr.projectPortfolio}%`, pct: cr.projectPortfolio },
+            { label: t('career.curriculumCoverage'), val: `${cr.curriculumCoverage}%`, pct: cr.curriculumCoverage },
+            { label: t('career.codingExecution'), val: `${cr.codingCompetency}%`, pct: cr.codingCompetency },
+            { label: t('career.shippedPortfolio'), val: `${cr.projectPortfolio}%`, pct: cr.projectPortfolio },
             {
-              label: 'Interview Avg',
-              val: cr.interviewPerformance !== null ? `${cr.interviewPerformance}%` : 'Untested',
+              label: t('career.interviewAvg'),
+              val: cr.interviewPerformance !== null ? `${cr.interviewPerformance}%` : t('career.untested'),
               pct: cr.interviewPerformance ?? 0,
             },
           ].map((m) => (
@@ -220,7 +222,7 @@ export const CareerSimulatorView: React.FC = () => {
           <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <strong className="text-amber-100">Gaps Blocking Job Readiness:</strong>{' '}
+              <strong className="text-amber-100">{t('career.gapsBlocking')}</strong>{' '}
               {cr.missingAreas.join(' · ')}
             </div>
           </div>
@@ -233,11 +235,11 @@ export const CareerSimulatorView: React.FC = () => {
         <aside className="lg:col-span-4 space-y-5">
           <div className="glass-panel rounded-2xl p-5 space-y-4">
             <h2 className="text-sm font-display font-semibold text-white">
-              Configure Interview Track
+              {t('career.configureTrack')}
             </h2>
 
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-400">14 Specialized Engineering Tracks</label>
+              <label className="text-xs text-slate-400">{t('career.tracksLabel')}</label>
               <div className="grid grid-cols-1 gap-1.5 max-h-64 overflow-y-auto pr-1">
                 {INTERVIEW_TRACKS.map((track) => (
                   <button
@@ -257,7 +259,7 @@ export const CareerSimulatorView: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-400">Difficulty Calibration</label>
+              <label className="text-xs text-slate-400">{t('career.difficultyLabel')}</label>
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value)}
@@ -305,7 +307,7 @@ export const CareerSimulatorView: React.FC = () => {
               ) : (
                 <Play className="w-4 h-4" />
               )}
-              {activeQuestion ? 'Restart Interview Track' : `Start ${selectedTrack} Interview`}
+              {activeQuestion ? t('career.restartTrack') : t('career.startInterview', { track: selectedTrack })}
             </button>
           </div>
 
@@ -313,7 +315,7 @@ export const CareerSimulatorView: React.FC = () => {
           <div className="glass-panel rounded-2xl p-5 space-y-3">
             <h2 className="text-sm font-display font-semibold text-white flex items-center gap-2">
               <Award className="w-4 h-4 text-emerald-400" />
-              Saved Interview Evaluations ({interviewSessions.length})
+              {t('career.savedEvaluations', { count: interviewSessions.length })}
             </h2>
             {interviewSessions.length === 0 ? (
               <p className="text-xs text-slate-500">
@@ -363,7 +365,7 @@ export const CareerSimulatorView: React.FC = () => {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
               >
                 <Play className="w-4 h-4" />
-                Begin Question 1
+                {t('career.beginQuestion1')}
               </button>
             </div>
           ) : (
@@ -407,7 +409,7 @@ export const CareerSimulatorView: React.FC = () => {
                   <div className="rounded-xl bg-emerald-500/5 border border-emerald-500/20 p-3.5 space-y-1.5 text-xs">
                     <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Ideal Engineering Answer
+                      {t('career.idealAnswer')}
                     </div>
                     <MarkdownRenderer content={turn.idealAnswerMarkdown} />
                   </div>
@@ -432,7 +434,7 @@ export const CareerSimulatorView: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        {savingSession ? 'Saving...' : 'Finish & Save Session'}
+                        {savingSession ? t('common.saving') : t('career.finishSaveSession')}
                       </button>
                     )}
                   </div>
@@ -465,7 +467,7 @@ export const CareerSimulatorView: React.FC = () => {
                       ) : (
                         <Send className="w-4 h-4" />
                       )}
-                      {loading ? 'Grading Answer...' : 'Submit Answer'}
+                      {loading ? t('career.gradingAnswer') : t('career.submitAnswer')}
                     </button>
                   </div>
                 </form>

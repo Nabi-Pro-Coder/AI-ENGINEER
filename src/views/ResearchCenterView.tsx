@@ -20,6 +20,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   analyzeResearchPaper,
   askResearchPaper,
@@ -46,6 +47,7 @@ export const ResearchCenterView: React.FC = () => {
     toggleItemBookmark,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [centerMode, setCenterMode] = useState<'analyzer' | 'explorer'>('analyzer');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -280,10 +282,10 @@ export const ResearchCenterView: React.FC = () => {
         <div>
           <h1 className="text-lg font-display font-bold text-white flex items-center gap-2">
             <FlaskConical className="w-4 h-4 text-cyan-400" />
-            AI &amp; Technology Research Center
+            {t('research.title')}
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Search live arXiv &amp; OpenAlex literature across all 24 domains or upload PDFs for grounded claim verification.
+            {t('research.subtitle')}
           </p>
         </div>
 
@@ -298,7 +300,7 @@ export const ResearchCenterView: React.FC = () => {
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Analyzer &amp; Saved Library ({paperAnalyses.length})</span>
+            <span>{t('research.tabAnalyzer', { count: paperAnalyses.length })}</span>
           </button>
           <button
             type="button"
@@ -310,7 +312,7 @@ export const ResearchCenterView: React.FC = () => {
             }`}
           >
             <Globe className="w-3.5 h-3.5" />
-            <span>Live Research Explorer (arXiv &amp; OpenAlex)</span>
+            <span>{t('research.tabExplorer')}</span>
           </button>
         </div>
       </div>
@@ -331,7 +333,7 @@ export const ResearchCenterView: React.FC = () => {
                   type="text"
                   value={researchQuery}
                   onChange={(e) => setResearchQuery(e.target.value)}
-                  placeholder="Search arXiv & OpenAlex papers (e.g., GRPO reasoning, quantum surface code, CRISPR prime editing, solid-state electrolyte)..."
+                  placeholder={t('research.searchPlaceholder')}
                   className="w-full glass-input rounded-xl pl-10 pr-4 py-2.5 text-xs text-white"
                 />
               </div>
@@ -341,7 +343,7 @@ export const ResearchCenterView: React.FC = () => {
                 onChange={(e) => setResearchDomain(e.target.value)}
                 className="glass-input rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer md:w-56"
               >
-                <option value="all" className="bg-slate-900">All 24 Technology Domains</option>
+                <option value="all" className="bg-slate-900">{t('research.allDomains')}</option>
                 {UNIVERSE_DOMAINS.map((d) => (
                   <option key={d.id} value={d.id} className="bg-slate-900">
                     {String(d.number).padStart(2, '0')}. {d.title}
@@ -359,7 +361,7 @@ export const ResearchCenterView: React.FC = () => {
                 ) : (
                   <Search className="w-3.5 h-3.5" />
                 )}
-                <span>Search Papers</span>
+                <span>{t('research.searchBtn')}</span>
               </button>
 
               <button
@@ -369,7 +371,7 @@ export const ResearchCenterView: React.FC = () => {
                 className="glass-subpanel inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs text-slate-200 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${liveLoading ? 'animate-spin' : ''}`} />
-                <span>Refresh</span>
+                <span>{t('common.refresh')}</span>
               </button>
             </div>
 
@@ -528,10 +530,10 @@ export const ResearchCenterView: React.FC = () => {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-display font-bold text-white">
-                  Saved Paper Breakdowns
+                  {t('research.savedBreakdowns')}
                 </h2>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Separates explicit paper facts from AI intuition.
+                  {t('research.savedBreakdownsSub')}
                 </p>
               </div>
               <button
@@ -540,7 +542,7 @@ export const ResearchCenterView: React.FC = () => {
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
-                New Paper
+                {t('research.newPaperBtn')}
               </button>
             </div>
 
@@ -599,11 +601,10 @@ export const ResearchCenterView: React.FC = () => {
             <div>
               <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
                 <FileText className="w-5 h-5 text-sky-400" />
-                Analyze a Research Paper
+                {t('research.analyzeTitle')}
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Upload a PDF (up to 8 MB) or paste paper text/sections. The analyzer extracts what
-                the paper explicitly states and separates it from AI intuition.
+                {t('research.analyzeSub')}
               </p>
             </div>
 
@@ -681,7 +682,7 @@ export const ResearchCenterView: React.FC = () => {
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                {analyzing ? 'Analyzing Paper & Architecture...' : 'Analyze Paper'}
+                {analyzing ? t('research.analyzingBtn') : t('research.analyzeBtn')}
               </button>
               {paperAnalyses.length > 0 && (
                 <button
@@ -689,7 +690,7 @@ export const ResearchCenterView: React.FC = () => {
                   onClick={() => setShowNewForm(false)}
                   className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               )}
             </div>
@@ -732,7 +733,7 @@ export const ResearchCenterView: React.FC = () => {
               <div className="glass-panel rounded-2xl p-5 space-y-3 border border-emerald-500/25">
                 <h3 className="text-sm font-display font-semibold text-emerald-300 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4" />
-                  Explicit Paper Facts & Claims
+                  {t('research.explicitFacts')}
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   Statements directly supported by the uploaded paper or pasted text.
@@ -747,7 +748,7 @@ export const ResearchCenterView: React.FC = () => {
               <div className="glass-panel rounded-2xl p-5 space-y-3 border border-violet-500/25">
                 <h3 className="text-sm font-display font-semibold text-violet-300 flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
-                  AI Interpretation & Engineering Intuition
+                  {t('research.aiInterpretation')}
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   Helpful mental models and commentary added by the AI—not direct quotes from the
@@ -836,7 +837,7 @@ export const ResearchCenterView: React.FC = () => {
               <div>
                 <h3 className="text-base font-display font-semibold text-white flex items-center gap-2">
                   <HelpCircle className="w-4 h-4 text-sky-400" />
-                  Ask Questions About This Paper
+                  {t('research.askPaperTitle')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Answers strictly cite what is present in the paper vs general ML context.
@@ -889,7 +890,7 @@ export const ResearchCenterView: React.FC = () => {
                   ) : (
                     <Send className="w-3.5 h-3.5" />
                   )}
-                  Ask Paper
+                  {t('research.askPaperBtn')}
                 </button>
               </form>
             </div>

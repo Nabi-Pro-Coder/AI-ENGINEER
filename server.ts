@@ -118,6 +118,9 @@ async function startServer() {
       const availableLessons = Array.isArray(req.body?.availableLessons)
         ? req.body.availableLessons.slice(0, 60)
         : [];
+      const languageCode = sanitizeString(req.body?.languageCode, 32) || 'en-US';
+      const languageName = sanitizeString(req.body?.languageName, 80) || 'English';
+      const learningLanguageMode = sanitizeString(req.body?.learningLanguageMode, 32) || 'english_only';
 
       if (!message && !imageAttachment) {
         res.status(400).json({ error: 'Please enter a question or attach a screenshot.' });
@@ -164,7 +167,11 @@ Important Grounding & Memory Rules:
 1. Connect new explanations to concepts listed in "Completed lessons" when genuinely helpful, and never claim the student completed something that is not listed above.
 2. Dynamically estimate the student's current understanding on the topic being discussed as one of: Beginner, Developing, Intermediate, Advanced, Mastered.
 3. If the student reveals a missing prerequisite from an earlier lesson, return its exact ID in recommendedPrerequisiteLessonId.
-4. Keep memory updates crisp (avoid storing trivial conversation noise): only populate detectedWeakTopics, detectedStrongTopics, detectedCodingWeaknesses, or doubtSummary when there is genuine diagnostic signal.`;
+4. Keep memory updates crisp (avoid storing trivial conversation noise): only populate detectedWeakTopics, detectedStrongTopics, detectedCodingWeaknesses, or doubtSummary when there is genuine diagnostic signal.
+5. Language & Script Policy (Requested language: ${languageName} [${languageCode}], Learning Mode: ${learningLanguageMode}):
+   - Keep code syntax, Python/JS/SQL keywords, formulas, and standard technical identifiers (like Transformers, RAG, LoRA, API, PyTorch) intact in English.
+   - If Learning Mode is "bilingual" or languageName includes "Bilingual": provide explanations in natural ${languageName} alongside clear English technical phrasing so the learner masters concepts in both languages.
+   - If Learning Mode is "tamil_only" or languageCode is non-English (and not bilingual): write all explanations, analogies, and followUpPrompts naturally in ${languageName}.`;
 
       const conversationTranscript = history
         .map((h: { role?: string; content?: string }) => {
@@ -260,6 +267,9 @@ Important Grounding & Memory Rules:
       const lessonSummary = sanitizeString(req.body?.lessonSummary, 1500);
       const keyPoints = Array.isArray(req.body?.keyPoints) ? req.body.keyPoints.slice(0, 10) : [];
       const studentExplanation = sanitizeString(req.body?.studentExplanation, 4000);
+      const languageCode = sanitizeString(req.body?.languageCode, 32) || 'en-US';
+      const languageName = sanitizeString(req.body?.languageName, 80) || 'English';
+      const learningLanguageMode = sanitizeString(req.body?.learningLanguageMode, 32) || 'english_only';
 
       if (!lessonTitle || !studentExplanation) {
         res.status(400).json({ error: 'Please write your explanation in your own words first.' });
@@ -274,6 +284,8 @@ Key concepts expected: ${JSON.stringify(keyPoints)}
 
 Student's own-words explanation:
 "${studentExplanation}"
+
+Language Requirement: Write "feedback" and "missingConcepts" in ${languageName} (${languageCode}, mode: ${learningLanguageMode}). Keep technical code terms accurate in English alongside explanations when helpful.
 
 Return:
 - passed: boolean (true only if understandingScore >= 65)
@@ -990,7 +1002,9 @@ Give an encouraging assessment, score understanding from 0 to 100, point out any
       const scope = sanitizeString(req.body?.scope, 40) || 'lesson';
       const materialTypes = Array.isArray(req.body?.materialTypes) ? req.body.materialTypes.slice(0, 10) : ['complete_study_notes'];
       const depth = sanitizeString(req.body?.depth, 32) || 'standard';
-      const language = sanitizeString(req.body?.language, 40) || 'English';
+      const language = sanitizeString(req.body?.language, 80) || 'English';
+      const languageCode = sanitizeString(req.body?.languageCode, 32) || 'en-US';
+      const learningLanguageMode = sanitizeString(req.body?.learningLanguageMode, 32) || 'english_only';
       const outputFormat = sanitizeString(req.body?.outputFormat, 40) || 'Structured Markdown';
       const groundedContextText = sanitizeString(req.body?.groundedContextText, 80000);
       const customPrompt = sanitizeString(req.body?.customPrompt, 2000);
@@ -1000,9 +1014,10 @@ Give an encouraging assessment, score understanding from 0 to 100, point out any
       if (regenerateSectionTitle && currentMarkdown) {
         const promptText = `You are editing a specific section of an AI Engineer Academy study document.
 Section Title to Regenerate: "${regenerateSectionTitle}"
+Language: ${language} (${languageCode}, mode: ${learningLanguageMode})
 Existing Document Markdown:\n${currentMarkdown}
 
-Regenerate and expand ONLY the section titled "${regenerateSectionTitle}" to be exceptionally clear, accurate, and rigorous. Return the complete updated markdown containing the regenerated section.`;
+Regenerate and expand ONLY the section titled "${regenerateSectionTitle}" to be exceptionally clear, accurate, and rigorous in ${language}. Return the complete updated markdown containing the regenerated section.`;
 
         const result = await generateStructuredAI<{ contentMarkdown: string }>({
           promptText,
@@ -1031,7 +1046,8 @@ Regenerate and expand ONLY the section titled "${regenerateSectionTitle}" to be 
 
       const systemInstruction = `You are the Smart AI Material Generator inside AI Engineer Academy.
 Strict Grounding Rule: Use ONLY the provided curriculum text and student notes as source material. Do NOT invent fake external facts or URLs.
-Generate a publication-grade, exceptionally structured study document in Markdown matching the requested types (${materialTypes.join(', ')}) at depth "${depth}" in language "${language}".
+Generate a publication-grade, exceptionally structured study document in Markdown matching the requested types (${materialTypes.join(', ')}) at depth "${depth}".
+Language: "${language}" (${languageCode}), Mode: "${learningLanguageMode}". Keep all code blocks, formulas, and technical API identifiers intact in standard English syntax while explaining concepts cleanly in the requested language (or paired Bilingual English + ${language} when bilingual).
 Format: ${outputFormat}.`;
 
       const promptText = `Grounded Source Material:\n${groundedContextText}\n\nUser Customization / Request: ${customPrompt || 'Generate complete study material.'}`;
@@ -1075,6 +1091,8 @@ Format: ${outputFormat}.`;
       const noteTitle = sanitizeString(req.body?.noteTitle, 180) || 'Note';
       const noteContent = sanitizeString(req.body?.noteContent, 40000);
       const linkedLessonContext = sanitizeString(req.body?.linkedLessonContext, 6000);
+      const targetLanguageCode = sanitizeString(req.body?.targetLanguageCode, 32) || 'ta-IN';
+      const targetLanguageName = sanitizeString(req.body?.targetLanguageName, 80) || 'Tamil (தமிழ்)';
 
       if (!noteContent) {
         res.status(400).json({ error: 'Note content is required.' });
@@ -1096,6 +1114,10 @@ Format: ${outputFormat}.`;
         organize_headings: 'Reorganize into clear hierarchical markdown headings (#, ##, ###).',
         revision_notes: 'Convert into high-yield active-recall revision bullet points.',
         exam_answers: 'Convert into rigorous staff-level exam or interview answers.',
+        translate_ta: 'Translate the note accurately into natural Tamil (தமிழ்), preserving markdown headings, code blocks, and standard technical terms in English alongside Tamil explanations.',
+        translate_en: 'Translate the note cleanly into clear technical English while preserving markdown formatting and code blocks.',
+        convert_bilingual: 'Convert the note into a Bilingual English + Tamil (தமிழ்) study guide where each key concept and explanation is clearly presented in English paired with natural Tamil, keeping all code blocks intact.',
+        translate_target: `Translate the note accurately into ${targetLanguageName} (${targetLanguageCode}), preserving markdown formatting, code blocks, formulas, and standard technical identifiers.`,
       };
 
       const instruction = actionInstructions[actionId] || actionInstructions.improve;

@@ -32,6 +32,7 @@ import {
 } from '../data/universe/domains';
 import { hydrateUniverseTechnology } from '../services/geminiClient';
 import { useAcademy } from '../context/AcademyContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   TechKnowledgeLevel,
   TechMaturityLevel,
@@ -79,6 +80,7 @@ export const TechUniverseView: React.FC = () => {
     openMaterialGenerator,
     notify,
   } = useAcademy();
+  const { t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<UniverseTab>('catalog');
 
@@ -107,19 +109,19 @@ export const TechUniverseView: React.FC = () => {
   // Merge static catalog + dynamically hydrated technologies without duplicates
   const combinedCatalog = useMemo<UniverseCatalogEntry[]>(() => {
     const extraHydrated: UniverseCatalogEntry[] = Object.values(hydratedTechnologies)
-      .filter((t) => !UNIVERSE_CATALOG_MAP[t.id])
-      .map((t) => ({
-        id: t.id,
-        title: t.title,
-        domainId: t.domainId,
-        subcategoryId: t.subcategoryId,
-        tagline: t.tagline,
-        maturityLevel: t.maturityLevel,
-        implementationStatus: t.implementationStatus,
+      .filter((techItem) => !UNIVERSE_CATALOG_MAP[techItem.id])
+      .map((techItem) => ({
+        id: techItem.id,
+        title: techItem.title,
+        domainId: techItem.domainId,
+        subcategoryId: techItem.subcategoryId,
+        tagline: techItem.tagline,
+        maturityLevel: techItem.maturityLevel,
+        implementationStatus: techItem.implementationStatus,
         highestLevel: 'Research',
-        skills: t.skillsGained,
-        prerequisites: t.prerequisites,
-        relatedTechIds: t.relatedTechIds,
+        skills: techItem.skillsGained,
+        prerequisites: techItem.prerequisites,
+        relatedTechIds: techItem.relatedTechIds,
         hasCuratedDetail: true,
       }));
     return [...extraHydrated, ...UNIVERSE_CATALOG];
@@ -264,16 +266,14 @@ export const TechUniverseView: React.FC = () => {
             <div className="inline-flex items-center gap-2 text-xs font-mono text-sky-400">
               <Orbit className="w-4 h-4 shrink-0" />
               <span>
-                24 Domains · {combinedCatalog.length}+ Technologies · 15 Interactive Labs · Live arXiv &amp; GitHub Discovery
+                {t('universe.heroBadge', { count: combinedCatalog.length })}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-white tracking-tight">
-              Technology Universe
+              {t('universe.title')}
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Explore foundational computer science, cloud systems, semiconductors, robotics, quantum
-              computing, biotech, space, energy, climate engineering, and experimental frontiers with
-              structured 9-stage curricula and honest maturity indicators.
+              {t('universe.subtitle')}
             </p>
           </div>
 
@@ -289,7 +289,7 @@ export const TechUniverseView: React.FC = () => {
               }
               className="glass-subpanel px-4 py-2.5 rounded-xl text-xs font-medium text-white hover:border-white/25 cursor-pointer whitespace-nowrap shrink-0"
             >
-              Generate Study Guide
+              {t('universe.generateGuide')}
             </button>
             <button
               type="button"
@@ -297,7 +297,7 @@ export const TechUniverseView: React.FC = () => {
               className="theme-btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Radar className="w-4 h-4" />
-              <span>Maturity Radar</span>
+              <span>{t('universe.radarTab')}</span>
             </button>
           </div>
         </div>
@@ -305,31 +305,31 @@ export const TechUniverseView: React.FC = () => {
         {/* Genuine Progress Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-[var(--theme-border)] z-10 relative tabular-nums">
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Domains Explored</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('universe.domainsExplored')}</div>
             <div className="font-display font-bold text-lg text-white">
               {universeStats.exploredDomainsCount}/{universeStats.totalDomains}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Technologies Studied</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('universe.techStudied')}</div>
             <div className="font-display font-bold text-lg text-sky-300">
               {universeStats.exploredTechsCount}/{combinedCatalog.length}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Stages Completed</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('universe.stagesCompleted')}</div>
             <div className="font-display font-bold text-lg text-emerald-300">
               {universeStats.completedModulesCount}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Projects Built</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('universe.projectsBuilt')}</div>
             <div className="font-display font-bold text-lg text-amber-300">
               {universeStats.completedProjectsCount}
             </div>
           </div>
           <div className="glass-subpanel rounded-xl p-3">
-            <div className="text-[11px] font-mono text-slate-400">Verified Skills</div>
+            <div className="text-[11px] font-mono text-slate-400">{t('universe.verifiedSkills')}</div>
             <div className="font-display font-bold text-lg text-violet-300">
               {universeStats.skillsEarned.length}
             </div>
@@ -340,11 +340,11 @@ export const TechUniverseView: React.FC = () => {
         <div className="flex flex-wrap gap-2 pt-1 z-10 relative">
           {(
             [
-              { id: 'catalog', label: 'Catalog (24 Domains)', icon: Compass },
-              { id: 'discovery', label: 'Live Discovery', icon: Globe },
-              { id: 'labs', label: 'Engineering Labs', icon: FlaskConical },
-              { id: 'paths', label: 'Custom Paths & Progress', icon: MapIcon },
-              { id: 'radar', label: 'Maturity Radar', icon: Radar },
+              { id: 'catalog', label: t('universe.domainsTab'), icon: Compass },
+              { id: 'discovery', label: t('universe.discoveryTab'), icon: Globe },
+              { id: 'labs', label: t('universe.labsTab'), icon: FlaskConical },
+              { id: 'paths', label: t('universe.pathsTab'), icon: MapIcon },
+              { id: 'radar', label: t('universe.radarTab'), icon: Radar },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -387,10 +387,10 @@ export const TechUniverseView: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
                 <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
-                <span>Research &amp; Build a Curriculum Page for Any Technology</span>
+                <span>{t('universe.hydrateTitle')}</span>
               </div>
               <span className="text-[11px] text-slate-400">
-                Not limited to pre-listed entries — generates a full 9-stage knowledge module with live Wikipedia &amp; OpenAlex citations
+                {t('universe.hydrateDesc')}
               </span>
             </div>
 
@@ -399,7 +399,7 @@ export const TechUniverseView: React.FC = () => {
                 type="text"
                 value={newTopicTitle}
                 onChange={(e) => setNewTopicTitle(e.target.value)}
-                placeholder="Enter any technology (e.g., Sodium-Ion Batteries, Apache Arrow Flight, Photonic Waveguides, CRISPR-Cas13)..."
+                placeholder={t('universe.hydratePlaceholder')}
                 className="flex-1 glass-input rounded-xl px-3.5 py-2.5 text-xs text-white"
               />
               <select
@@ -423,7 +423,7 @@ export const TechUniverseView: React.FC = () => {
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>{hydratingTopic ? 'Building Module...' : 'Create Tech Page'}</span>
+                <span>{hydratingTopic ? t('universe.buildingModule') : t('universe.exploreAnyBtn')}</span>
               </button>
             </div>
           </form>
@@ -436,7 +436,7 @@ export const TechUniverseView: React.FC = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search across all 24 domains, subcategories, skills, or technologies..."
+                placeholder={t('universe.searchPlaceholder')}
                 className="w-full glass-input rounded-xl pl-10 pr-4 py-2.5 text-xs text-white"
               />
             </div>
@@ -447,7 +447,7 @@ export const TechUniverseView: React.FC = () => {
                 onChange={(e) => setMaturityFilter(e.target.value as TechMaturityLevel | 'all')}
                 className="glass-input rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
               >
-                <option value="all" className="bg-slate-900">All Maturity Tiers</option>
+                <option value="all" className="bg-slate-900">{t('universe.allTiers')}</option>
                 {MATURITY_LEVELS.map((m) => (
                   <option key={m.id} value={m.id} className="bg-slate-900">
                     {m.label}
@@ -460,12 +460,12 @@ export const TechUniverseView: React.FC = () => {
                 onChange={(e) => setLevelFilter(e.target.value as TechKnowledgeLevel | 'all')}
                 className="glass-input rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
               >
-                <option value="all" className="bg-slate-900">All Depth Levels</option>
-                <option value="Beginner" className="bg-slate-900">Beginner</option>
-                <option value="Intermediate" className="bg-slate-900">Intermediate</option>
-                <option value="Advanced" className="bg-slate-900">Advanced</option>
-                <option value="Expert" className="bg-slate-900">Expert</option>
-                <option value="Research" className="bg-slate-900">Research</option>
+                <option value="all" className="bg-slate-900">{t('universe.allLevels')}</option>
+                <option value="Beginner" className="bg-slate-900">{t('common.beginner')}</option>
+                <option value="Intermediate" className="bg-slate-900">{t('common.intermediate')}</option>
+                <option value="Advanced" className="bg-slate-900">{t('common.advanced')}</option>
+                <option value="Expert" className="bg-slate-900">{t('common.expert')}</option>
+                <option value="Research" className="bg-slate-900">{t('common.research')}</option>
               </select>
 
               <button
@@ -478,7 +478,7 @@ export const TechUniverseView: React.FC = () => {
                 }`}
               >
                 <Bookmark className="w-3.5 h-3.5" />
-                <span>Saved</span>
+                <span>{t('universe.savedOnly')}</span>
               </button>
             </div>
           </div>
@@ -489,10 +489,10 @@ export const TechUniverseView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-sky-400 shrink-0" />
                 <h2 className="font-display font-semibold text-sm text-white">
-                  24 Technology Domains Directory
+                  {t('universe.domainsDirectory')}
                 </h2>
                 <span className="text-xs text-slate-400 tabular-nums">
-                  ({selectedDomain === 'all' ? 'Showing all domains' : UNIVERSE_DOMAIN_MAP[selectedDomain]?.title})
+                  ({selectedDomain === 'all' ? t('universe.showingAllDomains') : UNIVERSE_DOMAIN_MAP[selectedDomain]?.title})
                 </span>
               </div>
 
@@ -503,7 +503,7 @@ export const TechUniverseView: React.FC = () => {
                     onClick={() => handleSelectDomain('all')}
                     className="text-xs text-sky-300 hover:text-sky-200 cursor-pointer whitespace-nowrap"
                   >
-                    Show All 24 Domains
+                    {t('universe.showAllDomainsBtn')}
                   </button>
                 )}
                 <button
@@ -511,7 +511,7 @@ export const TechUniverseView: React.FC = () => {
                   onClick={() => setShowAllDomainsGrid((v) => !v)}
                   className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
                 >
-                  <span>{showAllDomainsGrid ? 'Collapse Directory' : 'Expand Directory'}</span>
+                  <span>{showAllDomainsGrid ? t('universe.collapseDir') : t('universe.expandDir')}</span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 transition-transform ${
                       showAllDomainsGrid ? 'rotate-180' : ''
@@ -632,7 +632,7 @@ export const TechUniverseView: React.FC = () => {
                 }}
                 className="text-sky-300 hover:text-sky-200 cursor-pointer"
               >
-                Reset All Filters
+                {t('universe.resetFilters')}
               </button>
             )}
           </div>
@@ -732,7 +732,7 @@ export const TechUniverseView: React.FC = () => {
                         onClick={() => openUniverseTech(entry.id)}
                         className="inline-flex items-center gap-1.5 font-medium text-white hover:text-sky-300 cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <span>Study Module</span>
+                        <span>{t('universe.studyModule')}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -770,7 +770,7 @@ export const TechUniverseView: React.FC = () => {
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg glass-subpanel text-xs text-slate-200 disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Previous</span>
+                <span>{t('common.previous')}</span>
               </button>
 
               <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
@@ -796,7 +796,7 @@ export const TechUniverseView: React.FC = () => {
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg glass-subpanel text-xs text-slate-200 disabled:opacity-40 cursor-pointer"
               >
-                <span>Next</span>
+                <span>{t('common.next')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
